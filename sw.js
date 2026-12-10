@@ -1,5 +1,5 @@
 // При обновлении сайта поднимай VERSION
-const VERSION = 'fitora-v4';
+const VERSION = 'fitora-v5';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo-mark.svg', 'config.js',
   'data/gyms.js', 'data/foods.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/auth.js', 'js/app.js',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css',

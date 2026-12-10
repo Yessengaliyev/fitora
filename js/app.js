@@ -81,12 +81,21 @@
     ['plate_loaded', 'Рычажные', g => gymEq(g).has('plate_loaded')],
   ];
 
+  const isDark = () => document.documentElement.dataset.theme === 'dark';
+  const mapStyle = () => 'https://tiles.openfreemap.org/styles/' + (isDark() ? 'dark' : 'positron');
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t; store.set('theme', t);
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0a0c0e' : '#ffffff';
+    if (map) { map.setStyle(mapStyle()); map.once('idle', tidyLabels); }
+  }
+  $('#themeBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+
   function initMap() {
     if (mapReady) return;
     mapReady = true;
     if (!window.maplibregl) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; renderGymList(); return; }
     map = new maplibregl.Map({
-      container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
+      container: 'map', style: mapStyle(),
       center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 18.5,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
     });
@@ -163,6 +172,7 @@
   };
   const DUMB = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="29" width="48" height="6" rx="3" fill="#9fb3ff"/><rect x="10" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="45" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="4" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/><rect x="54" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/></svg>';
   const WAVE = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#0b8fd0" stroke-width="5" stroke-linecap="round"/><path d="M6 42c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#7cc9ee" stroke-width="5" stroke-linecap="round"/></svg>';
+  const TICK = [`${GYMS.length} качалки Актобе`, 'план под твой зал', 'ИИ-тренер 24/7', 'питание на бюджет', 'цены и контакты', 'no pain no gain'];
   const TIPS = [
     ['Белок в каждый приём пищи', 'Раздели норму белка на 3–5 приёмов по 25–40 г — так он лучше усваивается.'],
     ['Сон — тоже тренировка', '7–9 часов сна дают больше прогресса, чем лишний подход. Мышцы растут во время отдыха.'],
@@ -204,16 +214,17 @@
     }
     const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
     const stats = t ? `
-      <button class="hs" data-go="food"><small>Калории</small><b>${fmt(eatK)} <em>/ ${fmt(t.kcal)}</em></b><div class="ring"><div style="width:${pct(eatK, t.kcal)}%"></div></div></button>
-      <button class="hs" data-go="food"><small>Белок, г</small><b>${fmt(eatP)} <em>/ ${fmt(t.protein)}</em></b><div class="ring"><div style="width:${pct(eatP, t.protein)}%;background:var(--energy)"></div></div></button>
+      <button class="hs" data-go="food"><small>Калории</small><b><span class="count" data-to="${Math.round(eatK)}">0</span> <em>/ ${fmt(t.kcal)}</em></b><div class="ring"><div style="width:${pct(eatK, t.kcal)}%"></div></div></button>
+      <button class="hs" data-go="food"><small>Белок, г</small><b><span class="count" data-to="${Math.round(eatP)}">0</span> <em>/ ${fmt(t.protein)}</em></b><div class="ring"><div style="width:${pct(eatP, t.protein)}%;background:var(--energy)"></div></div></button>
       <button class="hs" data-go="train"><small>Тренировок</small><b>${po.days} <em>в нед.</em></b><div class="ring"><div style="width:${pct(po.days, 6)}%;background:var(--ok)"></div></div></button>`
       : `<button class="hs" data-go="me" style="grid-column:1/-1"><small>Твоя норма калорий и белка</small><b style="font-size:16px">Заполни профиль →</b><div class="ring"><div style="width:8%"></div></div></button>`;
     const tip = TIPS[new Date().getDate() % TIPS.length];
     $('#homeWrap').innerHTML = `
       <div class="hello"><div><h1>${hi}${u ? ', ' + esc(u.name.split(' ')[0]) : ''}!</h1><p>${date[0].toUpperCase() + date.slice(1)}</p></div></div>
+      <div class="ticker" aria-hidden="true"><div class="ticker-in">${('<span>' + TICK.join('</span><span>') + '</span>').repeat(2)}</div></div>
       <div class="home-grid">
         <div>
-          <div class="hero">${hero}</div>
+          <div class="hero"><div class="stripes"><i></i><i></i><i></i></div><svg class="pulse" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 40h110l12-22 14 36 16-48 14 34h234"/></svg>${hero}</div>
           <div class="home-stats">${stats}</div>
           <div class="sec-h"><h2>Быстрые действия</h2></div>
           <div class="quick">
@@ -231,6 +242,18 @@
       </div>
       <div class="sec-h"><h2>Популярные залы</h2><button class="link" data-go="map">Все ${GYMS.length} →</button></div>
       <div class="hscroll stagger">${GYMS.slice(0, 8).map(gymCard).join('')}</div>`;
+    countUp($('#homeWrap'));
+  }
+  // Числа «набегают» от 0 до значения
+  function countUp(root) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $$('.count', root).forEach(el => {
+      const to = +el.dataset.to || 0;
+      if (reduce || !to) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), dur = 900;
+      const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = fmt(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
   }
   $('#homeWrap').addEventListener('click', e => {
     const c = e.target.closest('[data-gym]'); if (c) { openGym(c.dataset.gym); return; }
