@@ -123,7 +123,22 @@
     } catch { return null; }
   }
 
+  // распознавание еды по фото: сервер возвращает {items:[{id, grams}], comment}
+  async function recognize(b64, foods) {
+    const cfg = window.SHYMYR_CONFIG || {};
+    if (!cfg.aiEndpoint) return null;
+    try {
+      const r = await fetch(cfg.aiEndpoint.replace(/\/?$/, '/') + 'food', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: b64, foods }),
+      });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
+
   window.Coach = {
+    canSee: () => !!(window.SHYMYR_CONFIG || {}).aiEndpoint,
+    recognize,
     // план тренировки всегда строим локально (он зависит от тренажёров зала)
     reply: async (text, ctx, history = []) => {
       const local = localReply(text, ctx);

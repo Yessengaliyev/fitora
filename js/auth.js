@@ -13,8 +13,17 @@
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const set = u => { try { u ? localStorage.setItem(KEY, JSON.stringify(u)) : localStorage.removeItem(KEY); } catch {} listeners.forEach(f => f(u)); };
 
+  // одноразовый nonce: Google получает его хэш, Supabase — сам nonce (защита от подмены токена)
+  let rawNonce = null;
+  async function makeNonce() {
+    rawNonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawNonce));
+    return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
   function onCredential(resp) {
     const p = decodeJwt(resp.credential);
+    window.Sync?.login(resp.credential, rawNonce);
     set({ id: p.sub, name: p.name || p.given_name || 'Атлет', email: p.email, picture: p.picture, via: 'google', at: Date.now() });
   }
 
@@ -22,13 +31,13 @@
   function loadGis() {
     if (!cfg.googleClientId) return Promise.reject(new Error('no-client-id'));
     if (gisReady) return gisReady;
-    gisReady = new Promise((res, rej) => {
+    gisReady = makeNonce().then(nonce => new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-      s.onload = () => { google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: onCredential, auto_select: false, ux_mode: 'popup' }); res(); };
+      s.onload = () => { google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: onCredential, auto_select: false, ux_mode: 'popup', nonce }); res(); };
       s.onerror = rej;
       document.head.appendChild(s);
-    });
+    }));
     return gisReady;
   }
 
@@ -51,6 +60,7 @@
       const u = get();
       try { if (window.google && u?.email) google.accounts.id.disableAutoSelect(); } catch {}
       try { localStorage.removeItem(GUEST); } catch {}
+      window.Sync?.logout();
       set(null);
     },
   };

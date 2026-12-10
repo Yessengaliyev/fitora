@@ -8,7 +8,7 @@
   // --- хранилище ---
   const store = {
     get(k, d) { try { const v = localStorage.getItem('shymyr_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('shymyr_' + k, JSON.stringify(v)); } catch {} },
+    set(k, v) { try { localStorage.setItem('shymyr_' + k, JSON.stringify(v)); } catch {} window.Sync?.touch(); },
   };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -226,7 +226,7 @@
     const u = Auth.user();
     const h = new Date().getHours();
     const hi = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
-    const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    const date = I18n.date(new Date());
     const t = Nutrition.targets(profile);
     const items = (store.get('diary', {})[today()] || []).map(it => ({ ...it, f: FOODS.find(f => f.id === it.id) })).filter(x => x.f);
     const eatK = items.reduce((a, x) => a + x.f.kcal * x.g / 100, 0), eatP = items.reduce((a, x) => a + x.f.p * x.g / 100, 0);
@@ -252,7 +252,7 @@
       : `<button class="hs" data-go="me" style="grid-column:1/-1"><small>Твоя норма калорий и белка</small><b style="font-size:16px">Заполни профиль →</b><div class="ring"><div style="width:8%"></div></div></button>`;
     const tip = TIPS[new Date().getDate() % TIPS.length];
     $('#homeWrap').innerHTML = `
-      <div class="hello"><div><h1>${hi}${u ? ', ' + esc(u.name.split(' ')[0]) : ''}!</h1><p>${date[0].toUpperCase() + date.slice(1)}</p></div></div>
+      <div class="hello"><div><h1>${hi}${u ? ', ' + esc(u.name.split(' ')[0]) : ''}!</h1><p>${date}</p></div></div>
       <div class="ticker" aria-hidden="true"><div class="ticker-in">${('<span>' + TICK.join('</span><span>') + '</span>').repeat(2)}</div></div>
       <div class="home-grid">
         <div>
@@ -314,6 +314,14 @@
       <div><small>Разовое</small><b>${p.single ? 'можно' : 'нет данных'}</b></div>
     </div><p class="muted small">Минимальные цены из 2GIS. Скидки студентам, утренние и дневные абонементы — уточняй у зала.</p>`;
   }
+  // ссылка «сообщить об ошибке»: WhatsApp владельца (если задан в config.js) или задача на GitHub
+  function reportUrl(g) {
+    const cfg = window.SHYMYR_CONFIG || {};
+    const text = `Fitora: неточные данные о зале «${g.name}» (${g.address}).\nЧто не так: `;
+    if (cfg.reportWhatsApp) return 'https://wa.me/' + String(cfg.reportWhatsApp).replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+    return 'https://github.com/Yessengaliyev/fitora/issues/new?title=' + encodeURIComponent('Неточность: ' + g.name) + '&body=' + encodeURIComponent(text);
+  }
+
   function openGym(id) {
     const g = gymById(id); if (!g) return;
     if (map) map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
@@ -360,7 +368,8 @@
       <details class="edit" ${known ? '' : 'open'}><summary>${known ? 'ИИ ошибся? Отметь, что есть в зале' : 'Отметь тренажёры, которые есть в зале'}</summary>
         <p class="muted small">Нажимай, чтобы добавить или убрать. Правки сохраняются на твоём устройстве и сразу учитываются в плане.</p>
         <div class="tags">${editTags}</div>
-      </details>`;
+      </details>
+      <a class="report" href="${reportUrl(g)}" target="_blank" rel="noopener">Цена, график или телефон неверные? Сообщить</a>`;
     $('#sheet').hidden = false;
     $('#sheet').dataset.gym = g.id;
     $('#sheet').dataset.mode = 'gym';
@@ -542,12 +551,12 @@
 
   // --- окно «сколько граммов» ---
   let pendingPhoto = null;
-  function openFoodSheet(id, photo = null) {
+  function openFoodSheet(id, photo = null, grams = null) {
     const f = FOODS.find(x => x.id === id); if (!f) return;
     pendingPhoto = photo;
     $('#sheetContent').innerHTML = `
       <div class="fs-head">${ava(f, 'big')}<div><h2>${esc(f.name)}</h2><div class="muted small">${f.kcal} ккал · Б ${f.p} · Ж ${f.f} · У ${f.c} на 100 г</div></div></div>
-      <label>Сколько граммов<input id="fsGrams" type="number" min="1" max="3000" value="${f.portion}" inputmode="numeric"></label>
+      <label>Сколько граммов<input id="fsGrams" type="number" min="1" max="3000" value="${grams || f.portion}" inputmode="numeric"></label>
       <div class="chips">${[...new Set([f.portion, 50, 100, 150, 200, 300])].sort((a, b) => a - b).map(g => `<button class="chip" data-g="${g}">${g} г</button>`).join('')}</div>
       <div id="fsCalc" class="fs-calc"></div>
       <button class="primary" data-food-add="${f.id}">Добавить в дневник</button>`;
@@ -607,11 +616,26 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       camThumb = c.toDataURL('image/jpeg', 0.7);
       $('#camPreview').src = URL.createObjectURL(file); $('#camPreview').hidden = false; $('#camHint').hidden = true;
-      $('#camStep').hidden = false; renderCamPick(); $('#camSearch').focus();
+      $('#camStep').hidden = false; renderCamPick();
+      if (Coach.canSee()) recognize(img); else $('#camSearch').focus();
     };
     img.src = URL.createObjectURL(file);
   });
-  function resetCam() { camThumb = null; $('#camIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
+  // распознавание блюда нейросетью (если подключена в config.js)
+  async function recognize(img) {
+    const box = $('#camAi');
+    $('#camNote').hidden = true; box.hidden = false; box.innerHTML = '<div class="ai-wait"><i></i><i></i><i></i> ИИ смотрит на фото…</div>';
+    const c = document.createElement('canvas'), s = Math.min(1, 1024 / Math.max(img.width, img.height));
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const res = await Coach.recognize(c.toDataURL('image/jpeg', 0.8).split(',')[1], FOODS.map(f => ({ id: f.id, name: f.name })));
+    const items = (res?.items || []).filter(x => FOODS.some(f => f.id === x.id));
+    if (!items.length) { box.innerHTML = '<p class="note">Не получилось узнать блюдо. Выбери вручную ниже.</p>'; return; }
+    box.innerHTML = `<div class="field-l">Похоже на${res.comment ? ` <span class="muted small">— ${esc(res.comment)}</span>` : ''}</div>
+      <div class="pick-list">${items.map(x => { const f = FOODS.find(y => y.id === x.id); return `<button class="pick ai" data-pick="${f.id}" data-grams="${Math.round(x.grams) || ''}">${ava(f)}<span>${esc(f.name)}${x.grams ? `<small>≈ ${Math.round(x.grams)} г</small>` : ''}</span></button>`; }).join('')}</div>`;
+  }
+  $('#camAi').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb, +b.dataset.grams || null); });
+  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
   function renderCamPick() {
     const q = $('#camSearch').value.trim().toLowerCase();
     const list = FOODS.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.cat === 'dish') - (a.cat === 'dish')).slice(0, 18);
@@ -735,9 +759,36 @@
         <div><b>Гость</b><span class="muted small">Войди, чтобы профиль был привязан к аккаунту Google</span></div>
         <button class="ghost small" id="loginBtn">Войти</button>
       </div>`;
+    renderDataCard(u);
     $('#logoutBtn')?.addEventListener('click', () => { Auth.signOut(); showAuth(); });
     $('#loginBtn')?.addEventListener('click', showAuth);
   }
+
+  // --- мои данные: копия в файл и облако ---
+  const SYNC_TXT = { off: '', idle: 'Войди через Google, чтобы данные сохранялись в облаке и были на всех устройствах.', saving: 'Сохраняю в облако…', ok: 'Сохранено в облаке', error: 'Не удалось связаться с облаком — данные пока на устройстве, попробую ещё раз.' };
+  function renderDataCard(u) {
+    const cloud = Sync.enabled && u && Sync.signedIn();
+    const st = Sync.enabled ? (cloud ? Sync.status() === 'idle' ? 'ok' : Sync.status() : 'idle') : 'off';
+    $('#dataCard').innerHTML = `
+      <div class="card data-card">
+        <div class="dc-head"><span class="dc-ico ${cloud ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>${cloud ? '<path d="m9 13 2 2 4-4"/>' : ''}</svg></span>
+          <div><b>Мои данные</b><span class="muted small">${cloud ? esc(SYNC_TXT[st] || '') : Sync.enabled ? SYNC_TXT.idle : 'Профиль, дневник питания и план хранятся на этом устройстве. Сохрани копию, чтобы не потерять их при очистке браузера или смене телефона.'}</span></div></div>
+        <div class="row">
+          <button class="ghost small" id="exportBtn">Скачать копию</button>
+          <label class="ghost small btn-like">Загрузить копию<input type="file" id="importIn" accept=".json,application/json" hidden></label>
+          ${cloud ? '<button class="ghost small" id="syncBtn">Синхронизировать</button>' : ''}
+        </div>
+      </div>`;
+    $('#exportBtn').addEventListener('click', () => { Sync.exportFile(); toast('Копия скачана — сохрани файл в надёжном месте'); });
+    $('#syncBtn')?.addEventListener('click', () => Sync.syncNow());
+    $('#importIn').addEventListener('change', async e => {
+      const file = e.target.files[0]; if (!file) return;
+      if (!confirm('Заменить данные на этом устройстве данными из копии?')) { e.target.value = ''; return; }
+      try { await Sync.importFile(file); toast('Данные восстановлены'); setTimeout(() => location.reload(), 700); }
+      catch { toast('Это не файл копии Fitora'); e.target.value = ''; }
+    });
+  }
+  Sync.onStatus(() => { if ($('#tab-me').classList.contains('active')) renderDataCard(Auth.user()); });
 
   // --- экран входа ---
   async function showAuth() {
@@ -760,8 +811,11 @@
   // --- старт ---
   const po = store.get('planOpts', null);
   if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
+  if (Coach.canSee()) $('#camNote').hidden = true;
   fillGymSelects(); fillProfileForm(); renderProfileOut(); renderAccount();
   renderFilters(); renderFoodCats(); renderFoods(); renderMenuForm();
+  I18n.init();
+  window.addEventListener('langchange', () => { if ($('#tab-home').classList.contains('active')) renderHome(); });
   let startTab = 'home'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'home'; } catch {}
   showTab(startTab);
   renderGymList();

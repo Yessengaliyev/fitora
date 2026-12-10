@@ -672,3 +672,23 @@ svg.logo .ls { fill: var(--logo-fg); }
   #tab-map.map-full #mapBox { flex: 1; }
 }
 .panel { overflow-x: hidden; }
+
+/* v7: мои данные, сообщить об ошибке, ИИ по фото, язык */
+.data-card .dc-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.data-card .dc-head b { display: block; }
+.dc-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--hover); color: var(--muted); }
+.dc-ico.on { background: var(--accent); color: var(--accent-ink); }
+.dc-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.data-card .row { flex-wrap: wrap; gap: 8px; }
+.btn-like { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.report { display: block; margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.report:hover { color: var(--accent-t); }
+#camAi { margin-bottom: 12px; }
+.pick.ai { border-color: var(--accent); }
+.pick small { display: block; color: var(--muted); font-size: 12px; }
+.ai-wait { display: flex; align-items: center; gap: 4px; padding: 12px; color: var(--muted); font-size: 14px; }
+.ai-wait i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: aiDot 1s infinite ease-in-out; }
+.ai-wait i:nth-child(2) { animation-delay: .15s; } .ai-wait i:nth-child(3) { animation-delay: .3s; margin-right: 6px; }
+@keyframes aiDot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.lang-btn { height: 36px; min-width: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: 700 12px/1 Manrope, sans-serif; letter-spacing: .04em; cursor: pointer; }
+.lang-btn:hover { background: var(--hover); }

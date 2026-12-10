@@ -1,9 +1,15 @@
-// Настройки Fitora.
-// googleClientId — OAuth Client ID из Google Cloud Console (тип «Web application»,
-//   Authorized JavaScript origins: https://yessengaliyev.github.io и http://localhost:5180).
-// aiEndpoint — адрес своего сервера с нейросетью (POST {messages, profile, gym} → {reply}).
-//   Пусто — ИИ-тренер отвечает на встроенной базе знаний.
+// Настройки Fitora. Всё необязательно: пустые поля — сайт работает без этих функций.
+// Пошаговая инструкция — SETUP.md.
 window.SHYMYR_CONFIG = {
+  // Вход через Google: OAuth Client ID из Google Cloud Console (тип «Web application»).
   googleClientId: '',
+  // Облачное хранение данных: Supabase → Project Settings → API (Project URL и anon public key).
+  // Работает вместе с googleClientId.
+  supabaseUrl: '',
+  supabaseKey: '',
+  // Настоящий ИИ-тренер и распознавание еды по фото: адрес своего воркера (server/worker.js).
   aiEndpoint: '',
+  // Куда приходят сообщения «данные о зале неверные»: номер WhatsApp в формате 77011234567.
+  // Пусто — открывается форма задачи на GitHub.
+  reportWhatsApp: '',
 };
