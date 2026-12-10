@@ -1,19 +1,24 @@
 // Fitora AI — сервер для ИИ-тренера и распознавания еды по фото.
 // Cloudflare Worker: вставь этот файл в редактор воркера (Workers & Pages → Create → Hello World → Edit code).
-// Секрет: ANTHROPIC_API_KEY (Settings → Variables and Secrets → Add → Secret).
-// Необязательно: MODEL (по умолчанию claude-opus-5-5; дешевле — claude-haiku-5-5).
 //
-// Запросы напрямую к Claude API через fetch: так файл можно вставить в редактор Cloudflare
-// без сборки и npm (официальный SDK требует сборки через wrangler).
+// Какая нейросеть отвечает (первая доступная по порядку):
+//   1. Claude  — если задан секрет ANTHROPIC_API_KEY (платно, лучшее качество). Модель: CLAUDE_MODEL, по умолчанию claude-opus-5-5.
+//   2. Gemini  — если задан секрет GEMINI_API_KEY (бесплатный ключ из Google AI Studio). Модель: GEMINI_MODEL, по умолчанию gemini-2.5-flash.
+//   3. Cloudflare Workers AI — если подключена привязка AI (Settings → Bindings → Workers AI, имя AI). Бесплатный дневной лимит.
+//      Модель: CF_MODEL. Только чат: фото еды без Claude/Gemini не распознаётся.
+// Если первая нейросеть не ответила (лимит, ошибка) — пробуется следующая.
 //
-// POST /      {messages:[{role,content}], profile, gym}   → {reply}
-// POST /food  {image: base64 jpeg, foods:[{id,name}]}       → {items:[{id,grams}], comment}
+// Запросы идут напрямую через fetch: так файл можно вставить в редактор Cloudflare без сборки и npm.
+//
+// POST /      {messages:[{role,content}], profile, gym}   → {reply, by}
+// POST /food  {image: base64 jpeg, foods:[{id,name}]}       → {items:[{id,grams}], comment, by}
+// GET  /      → {ok, providers}  — проверка, что сервер жив и какие нейросети подключены
 
 const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'http://localhost:5180'];
-const API = 'https://api.anthropic.com/v1/messages';
 
 const COACH_SYSTEM = `Ты — ИИ-тренер приложения Fitora для тренажёрных залов Актобе (Казахстан).
 Отвечай по-русски (если пишут по-казахски — по-казахски), дружелюбно и по делу, коротко: 2–6 предложений или короткий список.
+Не используй разметку Markdown (звёздочки, решётки) — только обычный текст и списки через «•» или «1.».
 Темы: силовые тренировки, техника упражнений, программы, питание и КБЖУ, восстановление, бассейн и сауна.
 Учитывай профиль пользователя и тренажёры его зала, если они переданы. Цены — в тенге.
 Не ставь диагнозы и не назначай лекарства: при боли, травмах или болезнях советуй обратиться к врачу.
@@ -22,7 +27,8 @@ const COACH_SYSTEM = `Ты — ИИ-тренер приложения Fitora д�
 const FOOD_SYSTEM = `Ты распознаёшь еду на фото для дневника питания.
 Выбери из списка продуктов приложения до 4 позиций, которые есть на фото, и оцени вес каждой порции в граммах.
 Используй только id из списка. Если еды на фото нет — верни пустой items.
-comment — одна короткая фраза по-русски о блюде (например «плов с говядиной, большая порция»).`;
+comment — одна короткая фраза по-русски о блюде (например «плов с говядиной, большая порция»).
+Ответ — только JSON вида {"items":[{"id":"plov","grams":300}],"comment":"..."}.`;
 
 const FOOD_SCHEMA = {
   type: 'object',
@@ -40,21 +46,16 @@ const FOOD_SCHEMA = {
   required: ['items', 'comment'], additionalProperties: false,
 };
 
-function cors(origin) {
-  return {
-    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Vary': 'Origin',
-  };
-}
-const json = (data, status, origin) =>
-  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
-
-async function claude(env, body) {
-  const model = env.MODEL || 'claude-opus-5-5';
+// ---------- Claude (платно) ----------
+async function claude(env, { system, messages, maxTokens, image, json }) {
+  const model = env.CLAUDE_MODEL || 'claude-opus-5-5';
   const fb = !model.includes('haiku'); // у Haiku нет серверного запасного варианта
-  const r = await fetch(API, {
+  const msgs = messages.map(m => ({ role: m.role, content: m.content }));
+  if (image) {
+    const last = msgs[msgs.length - 1];
+    last.content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: last.content }];
+  }
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'x-api-key': env.ANTHROPIC_API_KEY,
@@ -63,18 +64,82 @@ async function claude(env, body) {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model,
+      model, max_tokens: maxTokens, system, messages: msgs,
       ...(fb ? { fallbacks: 'default' } : {}), // при отказе модели запрос повторяется на запасной модели
-      ...body,
-      output_config: { effort: 'low', ...(body.output_config || {}) }, // low — быстрые и дешёвые ответы для чата
+      output_config: { effort: 'low', ...(json ? { format: { type: 'json_schema', schema: FOOD_SCHEMA } } : {}) },
     }),
   });
-  if (!r.ok) throw new Error('claude ' + r.status + ' ' + (await r.text()).slice(0, 300));
+  if (!r.ok) throw new Error('claude ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const msg = await r.json();
   if (msg.stop_reason === 'refusal') return null;
   return msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
 }
 
+// ---------- Gemini (бесплатный ключ) ----------
+let geminiModel = null; // если модель по умолчанию устарела — находим актуальную flash-модель один раз
+async function pickGeminiModel(env) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
+  if (!r.ok) return null;
+  const names = ((await r.json()).models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => m.name.replace(/^models\//, ''))
+    .filter(n => /^gemini-[\d.]+-flash$/.test(n));
+  names.sort((a, b) => parseFloat(b.split('-')[1]) - parseFloat(a.split('-')[1]));
+  return names[0] || null;
+}
+async function gemini(env, { system, messages, maxTokens, image, json }) {
+  const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  if (image) contents[contents.length - 1].parts.unshift({ inlineData: { mimeType: 'image/jpeg', data: image } });
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents,
+    generationConfig: { maxOutputTokens: maxTokens, temperature: json ? 0.2 : 0.7, ...(json ? { responseMimeType: 'application/json' } : {}) },
+  });
+  const call = model => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' }, body,
+  });
+  let model = geminiModel || env.GEMINI_MODEL || 'gemini-2.5-flash';
+  let r = await call(model);
+  if (r.status === 404) { // модель сняли — берём свежую
+    const fresh = await pickGeminiModel(env);
+    if (fresh && fresh !== model) { geminiModel = model = fresh; r = await call(model); }
+  }
+  if (!r.ok) throw new Error('gemini ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  const j = await r.json();
+  const text = (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
+  return text || null;
+}
+
+// ---------- Cloudflare Workers AI (бесплатный дневной лимит, только чат) ----------
+async function workersAI(env, { system, messages, maxTokens, image }) {
+  if (image) return null;
+  const out = await env.AI.run(env.CF_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+    messages: [{ role: 'system', content: system }, ...messages],
+    max_tokens: maxTokens,
+  });
+  const text = typeof out?.response === 'string' ? out.response.trim() : '';
+  return text || null;
+}
+
+// по очереди пробуем подключённые нейросети
+function providers(env) {
+  const list = [];
+  if (env.ANTHROPIC_API_KEY) list.push(['claude', claude]);
+  if (env.GEMINI_API_KEY) list.push(['gemini', gemini]);
+  if (env.AI) list.push(['cloudflare', workersAI]);
+  return list;
+}
+async function ask(env, req) {
+  for (const [name, fn] of providers(env)) {
+    try {
+      const text = await fn(env, req);
+      if (text) return { text, by: name };
+    } catch (e) { console.log(name, String(e)); }
+  }
+  return { text: null, by: null };
+}
+
+// ---------- маршруты ----------
 async function chat(env, req) {
   const { messages = [], profile, gym } = req;
   const history = messages
@@ -86,40 +151,54 @@ async function chat(env, req) {
   const ctx = [];
   if (profile) ctx.push('Профиль: ' + JSON.stringify(profile).slice(0, 600));
   if (gym) ctx.push('Зал: ' + JSON.stringify(gym).slice(0, 800));
-  const reply = await claude(env, {
-    max_tokens: 2000,
+  const { text, by } = await ask(env, {
     system: COACH_SYSTEM + (ctx.length ? '\n\n' + ctx.join('\n') : ''),
-    messages: history,
+    messages: history, maxTokens: 1200,
   });
-  return { reply: reply || 'На этот вопрос не могу ответить. Спроси про тренировки или питание.' };
+  return { reply: text, by }; // reply: null → приложение ответит из встроенной базы знаний
+}
+
+function parseFood(text, foods) {
+  const m = text && text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  const out = JSON.parse(m[0]);
+  const ids = new Set(foods.map(f => String(f.id)));
+  const items = (Array.isArray(out.items) ? out.items : [])
+    .filter(x => x && ids.has(String(x.id)) && Number(x.grams) > 0)
+    .map(x => ({ id: String(x.id), grams: Math.min(3000, Math.round(Number(x.grams))) }))
+    .slice(0, 4);
+  return { items, comment: typeof out.comment === 'string' ? out.comment.slice(0, 160) : '' };
 }
 
 async function food(env, req) {
   const { image, foods = [] } = req;
   if (typeof image !== 'string' || image.length < 100 || image.length > 6_000_000) return { items: [], comment: '' };
   const list = foods.slice(0, 400).map(f => `${String(f.id).slice(0, 40)}: ${String(f.name).slice(0, 80)}`).join('\n');
-  const text = await claude(env, {
-    max_tokens: 1500,
-    system: FOOD_SYSTEM,
-    output_config: { format: { type: 'json_schema', schema: FOOD_SCHEMA } },
-    messages: [{
-      role: 'user',
-      content: [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-        { type: 'text', text: 'Список продуктов (id: название):\n' + list },
-      ],
-    }],
+  const { text, by } = await ask(env, {
+    system: FOOD_SYSTEM, image, json: true, maxTokens: 1000,
+    messages: [{ role: 'user', content: 'Список продуктов (id: название):\n' + list }],
   });
-  if (!text) return { items: [], comment: '' };
-  const out = JSON.parse(text);
-  const ids = new Set(foods.map(f => String(f.id)));
-  return { items: out.items.filter(x => ids.has(x.id)).slice(0, 4), comment: out.comment };
+  try { return { ...(parseFood(text, foods) || { items: [], comment: '' }), by }; }
+  catch { return { items: [], comment: '', by }; }
 }
+
+// ---------- вход ----------
+function cors(origin) {
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+const json = (data, status, origin) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
 
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
+    if (request.method === 'GET') return json({ ok: true, providers: providers(env).map(p => p[0]) }, 200, origin);
     if (request.method !== 'POST') return json({ error: 'POST only' }, 405, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: 'forbidden' }, 403, origin);
     try {
