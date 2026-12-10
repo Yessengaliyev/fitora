@@ -82,13 +82,24 @@
   ];
 
   const isDark = () => document.documentElement.dataset.theme === 'dark';
-  const mapStyle = () => 'https://tiles.openfreemap.org/styles/' + (isDark() ? 'dark' : 'positron');
+  const mapStyle = () => 'https://tiles.openfreemap.org/styles/positron';
   function setTheme(t) {
     document.documentElement.dataset.theme = t; store.set('theme', t);
-    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0a0c0e' : '#ffffff';
-    if (map) { map.setStyle(mapStyle()); map.once('idle', tidyLabels); }
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#0b0d0f' : '#ffffff';
+    if (map) { map.once('style.load', tidyLabels); map.setStyle(mapStyle(), { diff: false }); }
   }
   $('#themeBtn').addEventListener('click', () => setTheme(isDark() ? 'light' : 'dark'));
+
+  // Развернуть карту на весь экран (и на телефоне, и на ноутбуке)
+  function setMapFull(on) {
+    const tab = $('#tab-map'); tab.classList.toggle('map-full', on);
+    $('#mapExpand').setAttribute('aria-label', on ? 'Свернуть карту' : 'Развернуть карту');
+    $('.map-hint')?.remove();
+    if (on) { $('#mapBox').insertAdjacentHTML('beforeend', '<div class="map-hint">Приближай двумя пальцами или колёсиком</div>'); setTimeout(() => $('.map-hint')?.remove(), 2600); }
+    setTimeout(() => map && map.resize(), 30);
+  }
+  $('#mapExpand').addEventListener('click', () => setMapFull(!$('#tab-map').classList.contains('map-full')));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tab-map').classList.contains('map-full') && $('#sheet').hidden) setMapFull(false); });
 
   function initMap() {
     if (mapReady) return;
@@ -96,7 +107,7 @@
     if (!window.maplibregl) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; renderGymList(); return; }
     map = new maplibregl.Map({
       container: 'map', style: mapStyle(),
-      center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 18.5,
+      center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 19.5,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
     });
     map.touchZoomRotate.disableRotation();
@@ -114,9 +125,30 @@
     renderGymList();
   }
   // Подписи только по-русски (без дубля латиницей), без мусорных POI
+  // Тёмная тема: та же подробная карта, перекрашенная в тёмные цвета
+  function darkify(l) {
+    const set = (k, v) => { try { map.setPaintProperty(l.id, k, v); } catch {} };
+    const id = l.id;
+    if (l.type === 'background') set('background-color', '#111417');
+    else if (l.type === 'fill') {
+      if (/water/.test(id)) set('fill-color', '#0d1b26');
+      else if (/park|wood|grass|landcover/.test(id)) set('fill-color', '#131c16');
+      else if (/building/.test(id)) { set('fill-color', '#1c2025'); set('fill-outline-color', '#23282e'); }
+      else set('fill-color', '#15181c');
+    } else if (l.type === 'line') {
+      if (/water|river/.test(id)) set('line-color', '#0d1b26');
+      else if (/boundary|admin/.test(id)) set('line-color', '#3a4047');
+      else if (/motorway|trunk|primary/.test(id)) set('line-color', /casing/.test(id) ? '#111417' : '#3b434c');
+      else if (/casing/.test(id)) set('line-color', '#111417');
+      else set('line-color', '#2a3037');
+    } else if (l.type === 'symbol') {
+      set('text-color', '#b9c1c9'); set('text-halo-color', '#0b0d0f'); set('text-halo-width', 1.3);
+    }
+  }
   function tidyLabels() {
     const name = ['coalesce', ['get', 'name:ru'], ['get', 'name']];
     for (const l of map.getStyle().layers) {
+      if (isDark()) darkify(l);
       if (l.type !== 'symbol') continue;
       if (/poi|housenumber/i.test(l.id)) { map.setLayoutProperty(l.id, 'visibility', 'none'); continue; }
       const tf = map.getLayoutProperty(l.id, 'text-field');
@@ -164,7 +196,7 @@
   const SVG = (d, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${d}</svg>`;
   const IC = {
     pin: '<path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-    spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
+    spark: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     menu: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -172,7 +204,7 @@
   };
   const DUMB = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="29" width="48" height="6" rx="3" fill="#9fb3ff"/><rect x="10" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="45" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="4" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/><rect x="54" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/></svg>';
   const WAVE = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#0b8fd0" stroke-width="5" stroke-linecap="round"/><path d="M6 42c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#7cc9ee" stroke-width="5" stroke-linecap="round"/></svg>';
-  const TICK = [`${GYMS.length} качалки Актобе`, 'план под твой зал', 'ИИ-тренер 24/7', 'питание на бюджет', 'цены и контакты', 'no pain no gain'];
+  const TICK = [`${GYMS.length} качалки Актобе`, 'план под твой зал', 'ИИ-тренер', 'питание на бюджет', 'цены и контакты абонементов', 'бассейны и сауны'];
   const TIPS = [
     ['Белок в каждый приём пищи', 'Раздели норму белка на 3–5 приёмов по 25–40 г — так он лучше усваивается.'],
     ['Сон — тоже тренировка', '7–9 часов сна дают больше прогресса, чем лишний подход. Мышцы растут во время отдыха.'],
@@ -224,7 +256,7 @@
       <div class="ticker" aria-hidden="true"><div class="ticker-in">${('<span>' + TICK.join('</span><span>') + '</span>').repeat(2)}</div></div>
       <div class="home-grid">
         <div>
-          <div class="hero"><div class="stripes"><i></i><i></i><i></i></div><svg class="pulse" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 40h110l12-22 14 36 16-48 14 34h234"/></svg>${hero}</div>
+          <div class="hero">${hero}</div>
           <div class="home-stats">${stats}</div>
           <div class="sec-h"><h2>Быстрые действия</h2></div>
           <div class="quick">
