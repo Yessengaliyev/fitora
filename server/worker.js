@@ -3,7 +3,7 @@
 //
 // Какая нейросеть отвечает (первая доступная по порядку):
 //   1. Claude  — если задан секрет ANTHROPIC_API_KEY (платно, лучшее качество). Модель: CLAUDE_MODEL, по умолчанию claude-opus-5-5.
-//   2. Gemini  — если задан секрет GEMINI_API_KEY (бесплатный ключ из Google AI Studio). Модель: GEMINI_MODEL, по умолчанию gemini-2.5-flash.
+//   2. Gemini  — если задан секрет GEMINI_API_KEY (бесплатный ключ из Google AI Studio). Модель: GEMINI_MODEL (необязательно) — иначе сервер сам берёт новейшую доступную flash-модель.
 //   3. Cloudflare Workers AI — если подключена привязка AI (Settings → Bindings → Workers AI, имя AI). Бесплатный дневной лимит.
 //      Модель: CF_MODEL. Только чат: фото еды без Claude/Gemini не распознаётся.
 // Если первая нейросеть не ответила (лимит, ошибка) — пробуется следующая.
@@ -80,16 +80,19 @@ async function claude(env, { system, messages, maxTokens, image, json }) {
 }
 
 // ---------- Gemini (бесплатный ключ) ----------
-let geminiModel = null; // если модель по умолчанию устарела — находим актуальную flash-модель один раз
-async function pickGeminiModel(env) {
+let geminiModel = null;   // модель, которая последней ответила успешно
+let geminiList = null;    // актуальные flash-модели (новые первыми), берутся у Google один раз
+async function listGeminiModels(env) {
+  if (geminiList) return geminiList;
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': env.GEMINI_API_KEY } });
-  if (!r.ok) return null;
-  const names = ((await r.json()).models || [])
+  if (!r.ok) return [];
+  const ver = n => parseFloat((n.match(/^gemini-([\d.]+)/) || [])[1] || 0);
+  geminiList = ((await r.json()).models || [])
     .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map(m => m.name.replace(/^models\//, ''))
-    .filter(n => /^gemini-[\d.]+-flash$/.test(n));
-  names.sort((a, b) => parseFloat(b.split('-')[1]) - parseFloat(a.split('-')[1]));
-  return names[0] || null;
+    .filter(n => /^gemini-[\d.]+-flash(-lite)?(-latest)?$/.test(n))
+    .sort((a, b) => ver(b) - ver(a) || a.includes('lite') - b.includes('lite')); // новее — первыми, полная flash перед lite
+  return geminiList;
 }
 async function gemini(env, { system, messages, maxTokens, image, json }) {
   const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
@@ -102,16 +105,24 @@ async function gemini(env, { system, messages, maxTokens, image, json }) {
   const call = model => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' }, body,
   });
-  let model = geminiModel || env.GEMINI_MODEL || 'gemini-2.5-flash';
-  let r = await call(model);
-  if (r.status === 404) { // модель сняли — берём свежую
-    const fresh = await pickGeminiModel(env);
-    if (fresh && fresh !== model) { geminiModel = model = fresh; r = await call(model); }
+  // порядок: выбранная вручную (GEMINI_MODEL) → последняя удачная → новые flash-модели
+  const tried = new Set(); let lastErr = '';
+  const queue = [env.GEMINI_MODEL, geminiModel].filter(Boolean);
+  for (let i = 0; i < 6; i++) {
+    if (i >= queue.length) for (const m of await listGeminiModels(env)) if (!queue.includes(m)) queue.push(m);
+    const model = queue.find(m => !tried.has(m)); if (!model) break;
+    tried.add(model);
+    const r = await call(model);
+    if (r.ok) {
+      geminiModel = model;
+      const j = await r.json();
+      const text = (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
+      return text || null;
+    }
+    lastErr = `gemini ${model} ${r.status} ` + (await r.text()).slice(0, 160);
+    if (![404, 429, 500, 503].includes(r.status)) break; // ключ неверный и т.п. — перебирать бессмысленно
   }
-  if (!r.ok) throw new Error('gemini ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  const j = await r.json();
-  const text = (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
-  return text || null;
+  throw new Error(lastErr || 'gemini: нет доступных моделей');
 }
 
 // ---------- Cloudflare Workers AI (бесплатный дневной лимит, только чат) ----------
@@ -210,7 +221,7 @@ export default {
         const t0 = Date.now();
         try {
           const text = await fn(env, { system: 'Отвечай одним словом.', messages: [{ role: 'user', content: 'Скажи «работает»' }], maxTokens: 20 });
-          test.push({ name, ok: !!text, ms: Date.now() - t0, text: (text || '').slice(0, 40), ...(name === 'gemini' ? { model: geminiModel || env.GEMINI_MODEL || 'gemini-2.5-flash' } : {}) });
+          test.push({ name, ok: !!text, ms: Date.now() - t0, text: (text || '').slice(0, 40), ...(name === 'gemini' ? { model: geminiModel, models: (geminiList || []).slice(0, 6) } : {}) });
         } catch (e) { test.push({ name, ok: false, ms: Date.now() - t0, error: String(e).slice(0, 400) }); }
       }
       return json({ ok: true, test }, 200, origin);
