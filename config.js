@@ -5,8 +5,8 @@ window.SHYMYR_CONFIG = {
   googleClientId: '555403399469-5ttdq3svckvmb8sll3qg1n6pcluag1ps.apps.googleusercontent.com',
   // Облачное хранение данных: Supabase → Project Settings → API (Project URL и anon public key).
   // Работает вместе с googleClientId.
-  supabaseUrl: '',
-  supabaseKey: '',
+  supabaseUrl: 'https://igewidblvihuudesbmwg.supabase.co',
+  supabaseKey: 'sb_publishable_aIw9wlKgc-ivUsNs41q30g_y1n4AWR1',
   // Настоящий ИИ-тренер и распознавание еды по фото: адрес своего воркера (server/worker.js).
   aiEndpoint: '',
   // Куда приходят сообщения «данные о зале неверные»: номер WhatsApp в формате 77011234567.

@@ -46,7 +46,8 @@
   // --- Supabase (REST без библиотек) ---
   const sess = () => { try { return JSON.parse(localStorage.getItem(SB)); } catch { return null; } };
   const setSess = s => { try { s ? localStorage.setItem(SB, JSON.stringify(s)) : localStorage.removeItem(SB); } catch {} };
-  const hdr = tok => ({ apikey: cfg.supabaseKey, Authorization: 'Bearer ' + (tok || cfg.supabaseKey), 'Content-Type': 'application/json' });
+  // публичный ключ идёт в apikey; Authorization — только токен пользователя
+  const hdr = tok => ({ apikey: cfg.supabaseKey, ...(tok ? { Authorization: 'Bearer ' + tok } : {}), 'Content-Type': 'application/json' });
 
   async function tokenCall(grant, body) {
     const r = await fetch(cfg.supabaseUrl + '/auth/v1/token?grant_type=' + grant, { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
