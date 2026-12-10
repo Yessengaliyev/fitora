@@ -622,6 +622,32 @@
     const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
     if (f) { e.preventDefault(); camFile(f); }
   });
+  // веб-камера ноутбука (на компьютере поле файла камеру не открывает)
+  let camStream = null;
+  if (!touch && navigator.mediaDevices?.getUserMedia) $('#webcamBtn').hidden = false;
+  function stopWebcam() { camStream?.getTracks().forEach(t => t.stop()); camStream = null; $('#webcamBox').hidden = true; $('.cam-drop').hidden = false; }
+  $('#webcamBtn').addEventListener('click', async () => {
+    $('#webcamErr').hidden = true;
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      $('#webcamVid').srcObject = camStream; $('#webcamBox').hidden = false; $('.cam-drop').hidden = true;
+    } catch (e) {
+      const n = e && e.name;
+      $('#webcamErr').textContent = n === 'NotAllowedError' ? 'Браузер запретил доступ к камере. Нажми на значок слева от адреса сайта → Камера → Разрешить, и попробуй снова.'
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Камера не найдена. Выбери фото кнопкой «Из галереи».'
+        : n === 'NotReadableError' ? 'Камера занята другой программой (Zoom, Telegram…). Закрой её и попробуй снова.'
+        : 'Не удалось включить камеру. Выбери фото кнопкой «Из галереи».';
+      $('#webcamErr').hidden = false;
+    }
+  });
+  $('#webcamCancel').addEventListener('click', stopWebcam);
+  $('#webcamShot').addEventListener('click', () => {
+    const v = $('#webcamVid'); if (!v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    stopWebcam();
+    c.toBlob(b => camFile(new File([b], 'webcam.jpg', { type: 'image/jpeg' })), 'image/jpeg', 0.9);
+  });
   function camFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
     const img = new Image();
@@ -650,7 +676,7 @@
       <div class="pick-list">${items.map(x => { const f = FOODS.find(y => y.id === x.id); return `<button class="pick ai" data-pick="${f.id}" data-grams="${Math.round(x.grams) || ''}">${ava(f)}<span>${esc(f.name)}${x.grams ? `<small>≈ ${Math.round(x.grams)} г</small>` : ''}</span></button>`; }).join('')}</div>`;
   }
   $('#camAi').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb, +b.dataset.grams || null); });
-  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#galIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
+  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#galIn').value = ''; stopWebcam(); $('#webcamErr').hidden = true; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
   function renderCamPick() {
     const q = $('#camSearch').value.trim().toLowerCase();
     const list = FOODS.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.cat === 'dish') - (a.cat === 'dish')).slice(0, 18);

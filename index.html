@@ -136,8 +136,17 @@
             <input id="galIn" type="file" accept="image/*" hidden>
             <div class="row cam-btns">
               <label class="ghost btn-like only-touch" for="camIn">Камера</label>
+              <button type="button" class="ghost only-desk" id="webcamBtn" hidden>Камера ноутбука</button>
               <label class="ghost btn-like" for="galIn">Из галереи</label>
             </div>
+            <div id="webcamBox" hidden>
+              <video id="webcamVid" autoplay playsinline muted></video>
+              <div class="row cam-btns">
+                <button type="button" class="ghost" id="webcamCancel">Отмена</button>
+                <button type="button" class="primary" id="webcamShot">Снять</button>
+              </div>
+            </div>
+            <p class="note dc-err" id="webcamErr" hidden></p>
           </div>
           <div id="camStep" hidden>
             <div id="camAi" hidden></div>
