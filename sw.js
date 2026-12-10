@@ -1,5 +1,5 @@
 // При обновлении сайта поднимай VERSION
-const VERSION = 'fitora-v12';
+const VERSION = 'fitora-v13';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo-mark.svg', 'config.js',
   'data/gyms.js', 'data/foods.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/i18n.js', 'js/sync.js', 'js/auth.js', 'js/app.js',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css',
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request).then(res => {
+    // no-cache: браузер сверяет файл с сервером, иначе GitHub Pages отдаёт старую версию до 10 минут
+    e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request).then(hit => hit || caches.match('index.html'))));
