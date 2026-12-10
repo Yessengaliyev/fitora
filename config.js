@@ -2,7 +2,7 @@
 // Пошаговая инструкция — SETUP.md.
 window.SHYMYR_CONFIG = {
   // Вход через Google: OAuth Client ID из Google Cloud Console (тип «Web application»).
-  googleClientId: '',
+  googleClientId: '555403399469-5ttdq3svckvmb8sll3qg1n6pcluag1ps.apps.googleusercontent.com',
   // Облачное хранение данных: Supabase → Project Settings → API (Project URL и anon public key).
   // Работает вместе с googleClientId.
   supabaseUrl: '',
