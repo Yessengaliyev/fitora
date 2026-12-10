@@ -769,10 +769,14 @@
   function renderDataCard(u) {
     const cloud = Sync.enabled && u && Sync.signedIn();
     const st = Sync.enabled ? (cloud ? Sync.status() === 'idle' ? 'ok' : Sync.status() : 'idle') : 'off';
+    // вошёл через Google, но облако не подключено (вход был до включения облака или обмен токена не удался)
+    const needLink = Sync.enabled && u?.via === 'google' && !Sync.signedIn();
+    const errTxt = Sync.status() === 'error' && Sync.lastError() ? `<span class="dc-err">Ошибка: ${esc(Sync.lastError())}</span>` : '';
     $('#dataCard').innerHTML = `
       <div class="card data-card">
         <div class="dc-head"><span class="dc-ico ${cloud ? 'on' : ''}"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-10A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>${cloud ? '<path d="m9 13 2 2 4-4"/>' : ''}</svg></span>
-          <div><b>Мои данные</b><span class="muted small">${cloud ? esc(SYNC_TXT[st] || '') : Sync.enabled ? SYNC_TXT.idle : 'Профиль, дневник питания и план хранятся на этом устройстве. Сохрани копию, чтобы не потерять их при очистке браузера или смене телефона.'}</span></div></div>
+          <div><b>Мои данные</b><span class="muted small">${cloud ? esc(SYNC_TXT[st] || '') : needLink ? 'Облако ещё не подключено. Нажми кнопку Google ниже — данные начнут сохраняться в облаке.' : Sync.enabled ? SYNC_TXT.idle : 'Профиль, дневник питания и план хранятся на этом устройстве. Сохрани копию, чтобы не потерять их при очистке браузера или смене телефона.'}</span>${errTxt}</div></div>
+        ${needLink ? '<div id="linkBtn" class="g-btn-wrap link-btn"></div>' : ''}
         <div class="row">
           <button class="ghost small" id="exportBtn">Скачать копию</button>
           <label class="ghost small btn-like">Загрузить копию<input type="file" id="importIn" accept=".json,application/json" hidden></label>
@@ -781,6 +785,7 @@
       </div>`;
     $('#exportBtn').addEventListener('click', () => { Sync.exportFile(); toast('Копия скачана — сохрани файл в надёжном месте'); });
     $('#syncBtn')?.addEventListener('click', () => Sync.syncNow());
+    if (needLink) Auth.renderButton($('#linkBtn'));
     $('#importIn').addEventListener('change', async e => {
       const file = e.target.files[0]; if (!file) return;
       if (!confirm('Заменить данные на этом устройстве данными из копии?')) { e.target.value = ''; return; }

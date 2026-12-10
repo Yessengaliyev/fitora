@@ -695,3 +695,6 @@ svg.logo .ls { fill: var(--logo-fg); }
 
 .auth-note a, .legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .legal-links { text-align: center; margin-top: 14px; }
+
+.dc-err { display: block; margin-top: 6px; font-size: 12px; color: var(--danger, #dc2626); word-break: break-word; }
+.link-btn { margin: 0 0 12px; min-height: 44px; }

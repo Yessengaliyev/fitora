@@ -51,7 +51,7 @@
 
   async function tokenCall(grant, body) {
     const r = await fetch(cfg.supabaseUrl + '/auth/v1/token?grant_type=' + grant, { method: 'POST', headers: hdr(), body: JSON.stringify(body) });
-    if (!r.ok) throw new Error('auth ' + r.status);
+    if (!r.ok) throw new Error('вход ' + r.status + ': ' + (await r.text()).slice(0, 160));
     const j = await r.json();
     const s = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in - 60) * 1000, uid: j.user?.id };
     setSess(s); return s;
@@ -62,11 +62,13 @@
     return s;
   }
   function setStatus(st) { status = st; onStatus(st); }
+  let lastError = '';
+  function fail(e) { lastError = String(e && e.message || e); console.warn('Fitora sync:', lastError); setStatus('error'); }
 
   async function pull() {
     const s = await token(); if (!s) return false;
     const r = await fetch(cfg.supabaseUrl + '/rest/v1/user_data?select=data,updated_at', { headers: hdr(s.at) });
-    if (!r.ok) throw new Error('pull ' + r.status);
+    if (!r.ok) throw new Error('чтение ' + r.status + ': ' + (await r.text()).slice(0, 160));
     const row = (await r.json())[0];
     if (row && Date.parse(row.updated_at) > stamp()) {
       apply(row.data); setStamp(Date.parse(row.updated_at));
@@ -83,21 +85,21 @@
         method: 'POST', headers: { ...hdr(s.at), Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify({ user_id: s.uid, data: snapshot(), updated_at: at }),
       });
-      if (!r.ok) throw new Error('push ' + r.status);
-      lastSync = Date.now(); setStatus('ok');
-    } catch { setStatus('error'); }
+      if (!r.ok) throw new Error('запись ' + r.status + ': ' + (await r.text()).slice(0, 160));
+      lastSync = Date.now(); lastError = ''; setStatus('ok');
+    } catch (e) { fail(e); }
   }
   async function syncNow() {
     if (!sess()) return;
     setStatus('saving');
     try { if (await pull()) { location.reload(); return; } await push(); }
-    catch { setStatus('error'); }
+    catch (e) { fail(e); }
   }
 
   window.Sync = {
     enabled, exportFile, importFile, syncNow,
     signedIn: () => !!sess(),
-    status: () => status, lastSync: () => lastSync,
+    status: () => status, lastSync: () => lastSync, lastError: () => lastError,
     onStatus(f) { onStatus = f; },
     // вызывается из store.set при каждом изменении
     touch() {
@@ -109,7 +111,7 @@
     async login(idToken, nonce) {
       if (!enabled) return;
       try { setStatus('saving'); await tokenCall('id_token', { provider: 'google', id_token: idToken, nonce }); await syncNow(); }
-      catch { setStatus('error'); }
+      catch (e) { fail(e); }
     },
     logout() { setSess(null); setStatus(enabled ? 'idle' : 'off'); },
   };
