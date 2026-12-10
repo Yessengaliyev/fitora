@@ -13,6 +13,7 @@
 // POST /      {messages:[{role,content}], profile, gym}   → {reply, by}
 // POST /food  {image: base64 jpeg, foods:[{id,name}]}       → {items:[{id,grams}], comment, by}
 // GET  /      → {ok, providers}  — проверка, что сервер жив и какие нейросети подключены
+// GET  /?test=1 → пробный короткий запрос к каждой нейросети, показывает ошибки (для настройки)
 
 const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'http://localhost:5180'];
 
@@ -20,7 +21,10 @@ const COACH_SYSTEM = `Ты — ИИ-тренер приложения Fitora д�
 Отвечай по-русски (если пишут по-казахски — по-казахски), дружелюбно и по делу, коротко: 2–6 предложений или короткий список.
 Не используй разметку Markdown (звёздочки, решётки) — только обычный текст и списки через «•» или «1.».
 Темы: силовые тренировки, техника упражнений, программы, питание и КБЖУ, восстановление, бассейн и сауна.
-Учитывай профиль пользователя и тренажёры его зала, если они переданы. Цены — в тенге.
+Учитывай профиль пользователя и тренажёры его зала, если они переданы.
+Ты не сотрудник какого-либо зала: не говори «наш зал», не выдумывай цены, адреса, расписание и названия залов.
+Если спрашивают про цены или залы — советуй открыть карточку зала в разделе «Залы» приложения.
+На вопросы про белок и калории давай конкретные цифры (например, белок 1,6–2,2 г на кг веса).
 Не ставь диагнозы и не назначай лекарства: при боли, травмах или болезнях советуй обратиться к врачу.
 Не советуй стероиды и запрещённые препараты.`;
 
@@ -198,7 +202,19 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
-    if (request.method === 'GET') return json({ ok: true, providers: providers(env).map(p => p[0]) }, 200, origin);
+    if (request.method === 'GET') {
+      const list = providers(env);
+      if (new URL(request.url).searchParams.get('test') !== '1') return json({ ok: true, providers: list.map(p => p[0]) }, 200, origin);
+      const test = [];
+      for (const [name, fn] of list) {
+        const t0 = Date.now();
+        try {
+          const text = await fn(env, { system: 'Отвечай одним словом.', messages: [{ role: 'user', content: 'Скажи «работает»' }], maxTokens: 20 });
+          test.push({ name, ok: !!text, ms: Date.now() - t0, text: (text || '').slice(0, 40), ...(name === 'gemini' ? { model: geminiModel || env.GEMINI_MODEL || 'gemini-2.5-flash' } : {}) });
+        } catch (e) { test.push({ name, ok: false, ms: Date.now() - t0, error: String(e).slice(0, 400) }); }
+      }
+      return json({ ok: true, test }, 200, origin);
+    }
     if (request.method !== 'POST') return json({ error: 'POST only' }, 405, origin);
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: 'forbidden' }, 403, origin);
     try {
