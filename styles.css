@@ -692,3 +692,6 @@ svg.logo .ls { fill: var(--logo-fg); }
 @keyframes aiDot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
 .lang-btn { height: 36px; min-width: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: 700 12px/1 Manrope, sans-serif; letter-spacing: .04em; cursor: pointer; }
 .lang-btn:hover { background: var(--hover); }
+
+.auth-note a, .legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.legal-links { text-align: center; margin-top: 14px; }
