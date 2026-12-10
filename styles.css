@@ -703,3 +703,9 @@ svg.logo .ls { fill: var(--logo-fg); }
 /* «Загрузить копию» — label, выглядит как остальные кнопки */
 .data-card label.btn-like { display: inline-flex; margin: 0; color: var(--text); font-size: 13px; font-weight: 700; }
 .data-card .row > * { flex: 1 1 140px; }
+
+/* v11: камера и галерея */
+.cam-btns { margin-top: 10px; }
+.cam-btns > * { flex: 1 1 0; text-align: center; cursor: pointer; }
+.cam-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+body.touch .only-desk, body:not(.touch) .only-touch { display: none !important; }

@@ -607,8 +607,23 @@
 
   // --- камера ---
   let camThumb = null;
-  $('#camIn').addEventListener('change', e => {
-    const file = e.target.files[0]; if (!file) return;
+  // телефон: большая кнопка = камера, «Из галереи» = выбор фото; компьютер: выбор файла, перетаскивание, Ctrl+V
+  const touch = matchMedia('(pointer: coarse)').matches;
+  document.body.classList.toggle('touch', touch);
+  if (!touch) $('.cam-drop').setAttribute('for', 'galIn');
+  $('#camIn').addEventListener('change', e => camFile(e.target.files[0]));
+  $('#galIn').addEventListener('change', e => camFile(e.target.files[0]));
+  const drop = $('.cam-drop');
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); camFile([...e.dataTransfer.files].find(f => f.type.startsWith('image/'))); });
+  document.addEventListener('paste', e => {
+    if ($('#food-camera').offsetParent === null) return; // только когда открыт экран «Фото еды»
+    const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+    if (f) { e.preventDefault(); camFile(f); }
+  });
+  function camFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
     const img = new Image();
     img.onload = () => {
       const c = document.createElement('canvas'), s = 160 / Math.max(img.width, img.height);
@@ -620,7 +635,7 @@
       if (Coach.canSee()) recognize(img); else $('#camSearch').focus();
     };
     img.src = URL.createObjectURL(file);
-  });
+  }
   // распознавание блюда нейросетью (если подключена в config.js)
   async function recognize(img) {
     const box = $('#camAi');
@@ -635,7 +650,7 @@
       <div class="pick-list">${items.map(x => { const f = FOODS.find(y => y.id === x.id); return `<button class="pick ai" data-pick="${f.id}" data-grams="${Math.round(x.grams) || ''}">${ava(f)}<span>${esc(f.name)}${x.grams ? `<small>≈ ${Math.round(x.grams)} г</small>` : ''}</span></button>`; }).join('')}</div>`;
   }
   $('#camAi').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb, +b.dataset.grams || null); });
-  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
+  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#galIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
   function renderCamPick() {
     const q = $('#camSearch').value.trim().toLowerCase();
     const list = FOODS.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.cat === 'dish') - (a.cat === 'dish')).slice(0, 18);
