@@ -1,6 +1,6 @@
 // При обновлении сайта поднимай VERSION
-const VERSION = 'shymyr-v3';
-const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'config.js',
+const VERSION = 'fitora-v4';
+const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo-mark.svg', 'config.js',
   'data/gyms.js', 'data/foods.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/auth.js', 'js/app.js',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js'];
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.hostname === 'accounts.google.com') return;
   // картинки продуктов — сначала кэш; карта — сначала сеть, без сети — кэш
-  if (url.hostname === 'cdn.jsdelivr.net') {
+  if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com') {
     e.respondWith(caches.open(VERSION + '-ext').then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
     return;
   }

@@ -50,6 +50,7 @@
   // --- вкладки ---
   let mapReady = false;
   function showTab(name) {
+    if (!$('#tab-' + name)) name = 'home';
     $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
     $$('.bottom button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
     if (name === 'map') { initMap(); setTimeout(() => map && map.resize(), 50); }
@@ -57,10 +58,12 @@
     if (name === 'ai') renderChat();
     if (name === 'food') renderToday();
     if (name === 'me') renderAccount();
+    if (name === 'home') renderHome();
     try { sessionStorage.setItem('shymyr_tab', name); } catch {}
   }
   $$('.bottom button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#meBtn').addEventListener('click', () => showTab('me'));
+  $('#brandBtn').addEventListener('click', () => showTab('home'));
 
   // ================= КАРТА =================
   let map = null, markers = {};
@@ -83,7 +86,7 @@
     mapReady = true;
     if (!window.maplibregl) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; renderGymList(); return; }
     map = new maplibregl.Map({
-      container: 'map', style: 'https://tiles.openfreemap.org/styles/dark',
+      container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 18.5,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
     });
@@ -94,7 +97,7 @@
     map.on('load', () => { tidyLabels(); $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
     GYMS.forEach(g => {
       const el = document.createElement('button');
-      el.className = 'pin' + (hasPool(g) ? ' pool' : ''); el.dataset.id = g.id; el.title = g.name;
+      el.className = 'pin' + (profile?.gym === g.id ? ' mine' : hasPool(g) ? ' pool' : ''); el.dataset.id = g.id; el.title = g.name;
       el.innerHTML = `<span>${NUM[g.id]}</span>`;
       el.addEventListener('click', ev => { ev.stopPropagation(); openGym(g.id); });
       markers[g.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(map);
@@ -135,8 +138,9 @@
     if (sort === 'cheap') list = list.slice().sort((a, b) => (a.prices.month || 1e9) - (b.prices.month || 1e9));
     if (sort === 'rating') list = list.slice().sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
     $('#gymCount').textContent = `${list.length} из ${GYMS.length} залов`;
-    $('#gymList').innerHTML = list.length ? list.map(g => `
-      <button class="gym" data-id="${esc(g.id)}">
+    $('#gymList').classList.add('stagger');
+    $('#gymList').innerHTML = list.length ? list.map((g, i) => `
+      <button class="gym" data-id="${esc(g.id)}" style="--i:${Math.min(i, 12)}">
         <span class="num">${NUM[g.id]}</span>
         <span class="meta"><b>${esc(g.name)}${profile?.gym === g.id ? '<span class="mine-badge">мой</span>' : ''}</b>
           <span>${esc(g.address)}</span>
@@ -147,8 +151,96 @@
   }
   $('#gymList').addEventListener('click', e => { const b = e.target.closest('.gym'); if (b) openGym(b.dataset.id); });
 
+  // ================= ГЛАВНАЯ =================
+  const SVG = (d, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    pin: '<path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
+    cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    menu: '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/>',
+  };
+  const DUMB = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="29" width="48" height="6" rx="3" fill="#9fb3ff"/><rect x="10" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="45" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="4" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/><rect x="54" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/></svg>';
+  const WAVE = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#0b8fd0" stroke-width="5" stroke-linecap="round"/><path d="M6 42c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#7cc9ee" stroke-width="5" stroke-linecap="round"/></svg>';
+  const TIPS = [
+    ['Белок в каждый приём пищи', 'Раздели норму белка на 3–5 приёмов по 25–40 г — так он лучше усваивается.'],
+    ['Сон — тоже тренировка', '7–9 часов сна дают больше прогресса, чем лишний подход. Мышцы растут во время отдыха.'],
+    ['Прогрессия нагрузки', 'Каждую неделю добавляй 1 повтор или 2,5 кг в базовых упражнениях — это главный двигатель роста.'],
+    ['Пей воду', 'Около 30–35 мл на кг веса в день, в тренировочный день — на 0,5–1 л больше.'],
+    ['Разминка 5–10 минут', 'Лёгкое кардио и пара разминочных подходов с пустым грифом снижают риск травмы.'],
+    ['Бассейн в день отдыха', 'Спокойное плавание 20–30 минут разгружает спину и ускоряет восстановление.'],
+    ['Креатин работает', '3–5 г креатина моногидрата в день — одна из самых изученных и безопасных добавок.'],
+  ];
+  function gymCard(g, i) {
+    const pool = hasPool(g);
+    return `<button class="gcard" data-gym="${esc(g.id)}" style="--i:${i}">
+      <span class="gc-top ${pool ? 'pool' : i % 3 === 2 ? 'o' : ''}">${pool ? WAVE : DUMB}<span class="gc-n">№${NUM[g.id]}</span><span class="gc-r">★ ${g.rating.toFixed(1)}</span></span>
+      <span class="gc-b"><b>${esc(g.name)}</b><span>${esc(g.address)}</span>
+        <span class="badges"><i class="price">${priceLine(g)}</i>${pool ? '<i>бассейн</i>' : hasSauna(g) ? '<i>сауна</i>' : ''}</span></span>
+    </button>`;
+  }
+  function renderHome() {
+    const u = Auth.user();
+    const h = new Date().getHours();
+    const hi = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+    const date = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    const t = Nutrition.targets(profile);
+    const items = (store.get('diary', {})[today()] || []).map(it => ({ ...it, f: FOODS.find(f => f.id === it.id) })).filter(x => x.f);
+    const eatK = items.reduce((a, x) => a + x.f.kcal * x.g / 100, 0), eatP = items.reduce((a, x) => a + x.f.p * x.g / 100, 0);
+    const po = store.get('planOpts', null) || { goal: 'mass', days: 3, level: 'beginner', program: 'auto' };
+    const g = gymById(profile?.gym);
+    let hero;
+    if (g) {
+      const d = buildFor(g, po)[0];
+      hero = `<small>Твой зал</small><h2>${esc(g.name)}</h2>
+        <p>${esc(Workout.PROGRAMS[po.program]?.name || 'Программа')} · ${po.days} дн. в неделю · ${esc(Workout.GOALS[po.goal]?.name || '')}</p>
+        ${d ? `<div class="hero-ex">${d.items.slice(0, 4).map(x => `<span>${esc(x.name)}</span>`).join('')}</div>` : ''}
+        <button class="btn-w" data-go="train">Открыть план ${SVG(IC.arrow)}</button>`;
+    } else {
+      hero = `<small>Начни здесь</small><h2>Найди свой зал</h2>
+        <p>${GYMS.length} качалки Актобе с ценами, контактами и тренажёрами. Выбери свой — и план подстроится под него.</p>
+        <button class="btn-w" data-go="map">Открыть карту ${SVG(IC.arrow)}</button>`;
+    }
+    const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
+    const stats = t ? `
+      <button class="hs" data-go="food"><small>Калории</small><b>${fmt(eatK)} <em>/ ${fmt(t.kcal)}</em></b><div class="ring"><div style="width:${pct(eatK, t.kcal)}%"></div></div></button>
+      <button class="hs" data-go="food"><small>Белок, г</small><b>${fmt(eatP)} <em>/ ${fmt(t.protein)}</em></b><div class="ring"><div style="width:${pct(eatP, t.protein)}%;background:var(--energy)"></div></div></button>
+      <button class="hs" data-go="train"><small>Тренировок</small><b>${po.days} <em>в нед.</em></b><div class="ring"><div style="width:${pct(po.days, 6)}%;background:var(--ok)"></div></div></button>`
+      : `<button class="hs" data-go="me" style="grid-column:1/-1"><small>Твоя норма калорий и белка</small><b style="font-size:16px">Заполни профиль →</b><div class="ring"><div style="width:8%"></div></div></button>`;
+    const tip = TIPS[new Date().getDate() % TIPS.length];
+    $('#homeWrap').innerHTML = `
+      <div class="hello"><div><h1>${hi}${u ? ', ' + esc(u.name.split(' ')[0]) : ''}!</h1><p>${date[0].toUpperCase() + date.slice(1)}</p></div></div>
+      <div class="home-grid">
+        <div>
+          <div class="hero">${hero}</div>
+          <div class="home-stats">${stats}</div>
+          <div class="sec-h"><h2>Быстрые действия</h2></div>
+          <div class="quick">
+            <button class="qa" data-go="map"><span class="qi">${SVG(IC.pin)}</span>Залы</button>
+            <button class="qa p" data-go="ai"><span class="qi">${SVG(IC.spark)}</span>ИИ-тренер</button>
+            <button class="qa o" data-go="food" data-sub="camera"><span class="qi">${SVG(IC.cam)}</span>Фото еды</button>
+            <button class="qa g" data-go="food" data-sub="budget"><span class="qi">${SVG(IC.menu)}</span>Меню</button>
+          </div>
+        </div>
+        <div>
+          <div class="sec-h"><h2>Совет дня</h2></div>
+          <div class="tip"><span class="qi">${SVG(IC.bulb)}</span><div><b>${tip[0]}</b><p>${tip[1]}</p></div></div>
+          <button class="ai-cta" data-go="ai"><span class="bot-ava">${SVG(IC.spark)}</span><div><b>Спроси ИИ-тренера</b><span>Программа, питание, техника, восстановление</span></div>${SVG(IC.arrow, 'arr')}</button>
+        </div>
+      </div>
+      <div class="sec-h"><h2>Популярные залы</h2><button class="link" data-go="map">Все ${GYMS.length} →</button></div>
+      <div class="hscroll stagger">${GYMS.slice(0, 8).map(gymCard).join('')}</div>`;
+  }
+  $('#homeWrap').addEventListener('click', e => {
+    const c = e.target.closest('[data-gym]'); if (c) { openGym(c.dataset.gym); return; }
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    showTab(b.dataset.go);
+    if (b.dataset.sub) showFoodSub(b.dataset.sub);
+  });
+
   // ================= КАРТОЧКА ЗАЛА =================
-  const waText = g => `Здравствуйте! Нашёл ваш зал «${g.name}» в приложении Shymyr. Подскажите, пожалуйста, какие тренажёры у вас есть и актуальные цены на абонементы?`;
+  const waText = g => `Здравствуйте! Нашёл ваш зал «${g.name}» в приложении Fitora. Подскажите, пожалуйста, какие тренажёры у вас есть и актуальные цены на абонементы?`;
   function contactButtons(g) {
     const b = [];
     if (g.wa) b.push(`<a class="cbtn wa" href="https://wa.me/${esc(g.wa)}?text=${encodeURIComponent(waText(g))}" target="_blank" rel="noopener">${ICON.wa}<span>Спросить про тренажёры</span></a>`);
@@ -314,7 +406,7 @@
     const ctx = coachCtx();
     $('#aiCtx').textContent = [ctx.gym ? 'зал: ' + ctx.gym.name : 'зал не выбран', profile?.weight ? `${profile.weight} кг` : 'профиль не заполнен'].join(' · ');
     const log = $('#chatLog');
-    log.innerHTML = (chat.length ? '' : `<div class="msg bot"><p>Привет${Auth.user() ? ', ' + esc(Auth.user().name.split(' ')[0]) : ''}! Я ИИ-тренер Shymyr. Составлю программу под тренажёры твоего зала (фулбоди, сплит, верх/низ, пуш/пул/ноги), посчитаю калории и белок, подскажу по технике, питанию и восстановлению.</p></div>`) +
+    log.innerHTML = (chat.length ? '' : `<div class="msg bot"><p>Привет${Auth.user() ? ', ' + esc(Auth.user().name.split(' ')[0]) : ''}! Я ИИ-тренер Fitora. Составлю программу под тренажёры твоего зала (фулбоди, сплит, верх/низ, пуш/пул/ноги), посчитаю калории и белок, подскажу по технике, питанию и восстановлению.</p></div>`) +
       chat.map(m => m.role === 'user' ? `<div class="msg me"><p>${esc(m.text)}</p></div>` : `<div class="msg bot">${m.blocks.map(renderBlock).join('')}</div>`).join('');
     $('#chatChips').innerHTML = Coach.SUGGEST.map(s => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('');
     log.scrollTop = log.scrollHeight;
@@ -615,7 +707,7 @@
   if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
   fillGymSelects(); fillProfileForm(); renderProfileOut(); renderAccount();
   renderFilters(); renderFoodCats(); renderFoods(); renderMenuForm();
-  let startTab = 'map'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'map'; } catch {}
+  let startTab = 'home'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'home'; } catch {}
   showTab(startTab);
   renderGymList();
   if (!Auth.user() && !Auth.isGuest()) showAuth();

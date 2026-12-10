@@ -1,4 +1,4 @@
-// Настройки Shymyr.
+// Настройки Fitora.
 // googleClientId — OAuth Client ID из Google Cloud Console (тип «Web application»,
 //   Authorized JavaScript origins: https://yessengaliyev.github.io и http://localhost:5180).
 // aiEndpoint — адрес своего сервера с нейросетью (POST {messages, profile, gym} → {reply}).
