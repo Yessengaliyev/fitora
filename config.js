@@ -8,7 +8,7 @@ window.SHYMYR_CONFIG = {
   supabaseUrl: 'https://igewidblvihuudesbmwg.supabase.co',
   supabaseKey: 'sb_publishable_aIw9wlKgc-ivUsNs41q30g_y1n4AWR1',
   // Настоящий ИИ-тренер и распознавание еды по фото: адрес своего воркера (server/worker.js).
-  aiEndpoint: '',
+  aiEndpoint: 'https://fitora-ai.yessengaliyevkarim.workers.dev',
   // Куда приходят сообщения «данные о зале неверные»: номер WhatsApp в формате 77011234567.
   // Пусто — открывается форма задачи на GitHub.
   reportWhatsApp: '',
