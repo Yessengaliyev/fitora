@@ -106,15 +106,40 @@
     push:    { t: 'Жим: грудь, плечи, трицепс', s: ['chest', 'chest2', 'shoulders', 'lateral', 'chest_iso', 'triceps'] },
     pull:    { t: 'Тяга: спина, бицепс', s: ['back', 'back2', 'hinge', 'rear', 'biceps', 'biceps2'] },
     legs:    { t: 'Ноги и пресс', s: ['legs', 'legs2', 'ham_iso', 'quad_iso', 'calves', 'core'] },
+    // классический сплит («бро-сплит»)
+    chest_tri: { t: 'Грудь и трицепс', s: ['chest', 'chest2', 'chest_iso', 'triceps', 'triceps', 'core'] },
+    back_bi:   { t: 'Спина и бицепс', s: ['back', 'back2', 'hinge', 'biceps', 'biceps2', 'rear'] },
+    legs_sh:   { t: 'Ноги и плечи', s: ['legs', 'hinge', 'legs2', 'shoulders', 'lateral', 'calves'] },
+    shoulders_arms: { t: 'Плечи и руки', s: ['shoulders', 'lateral', 'rear', 'biceps', 'triceps', 'biceps2'] },
+    chest_d:   { t: 'Грудь', s: ['chest', 'chest2', 'chest_iso', 'chest', 'core'] },
+    back_d:    { t: 'Спина', s: ['back', 'back2', 'hinge', 'back2', 'rear', 'core'] },
+    shoulders_d: { t: 'Плечи', s: ['shoulders', 'lateral', 'rear', 'shoulders', 'lateral', 'core'] },
+    arms_d:    { t: 'Руки', s: ['biceps', 'triceps', 'biceps2', 'triceps', 'biceps', 'core'] },
   };
 
-  const SPLITS = {
-    2: ['full_a', 'full_b'],
-    3: ['full_a', 'full_b', 'full_c'],
-    4: ['upper_a', 'lower_a', 'upper_b', 'lower_b'],
-    5: ['push', 'pull', 'legs', 'upper_a', 'lower_b'],
-    6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'],
+  // auto — подбор по числу дней; остальные — программы, которые можно выбрать
+  const PROGRAMS = {
+    auto: { name: 'Подобрать автоматически', d: {
+      2: ['full_a', 'full_b'], 3: ['full_a', 'full_b', 'full_c'], 4: ['upper_a', 'lower_a', 'upper_b', 'lower_b'],
+      5: ['push', 'pull', 'legs', 'upper_a', 'lower_b'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] } },
+    full: { name: 'Фулбоди (всё тело)', d: {
+      2: ['full_a', 'full_b'], 3: ['full_a', 'full_b', 'full_c'], 4: ['full_a', 'full_b', 'full_c', 'full_a'],
+      5: ['full_a', 'full_b', 'full_c', 'full_a', 'full_b'], 6: ['full_a', 'full_b', 'full_c', 'full_a', 'full_b', 'full_c'] } },
+    ul: { name: 'Верх / низ', d: {
+      2: ['upper_a', 'lower_a'], 3: ['upper_a', 'lower_a', 'upper_b'], 4: ['upper_a', 'lower_a', 'upper_b', 'lower_b'],
+      5: ['upper_a', 'lower_a', 'upper_b', 'lower_b', 'full_a'], 6: ['upper_a', 'lower_a', 'upper_b', 'lower_b', 'upper_a', 'lower_b'] } },
+    ppl: { name: 'Пуш / пул / ноги', d: {
+      2: ['full_a', 'full_b'], 3: ['push', 'pull', 'legs'], 4: ['push', 'pull', 'legs', 'upper_a'],
+      5: ['push', 'pull', 'legs', 'upper_a', 'lower_b'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] } },
+    split: { name: 'Сплит по группам мышц', d: {
+      2: ['upper_a', 'lower_a'], 3: ['chest_tri', 'back_bi', 'legs_sh'], 4: ['chest_tri', 'back_bi', 'legs', 'shoulders_arms'],
+      5: ['chest_d', 'back_d', 'legs', 'shoulders_d', 'arms_d'], 6: ['chest_d', 'back_d', 'legs', 'shoulders_d', 'arms_d', 'lower_b'] } },
   };
+  const SPLITS = PROGRAMS.auto.d;
+
+  // Если тренажёры зала неизвестны — считаем, что там типичный набор качалки
+  const TYPICAL = ['dumbbells', 'barbell', 'bench', 'incline_bench', 'squat_rack', 'smith', 'lat_pulldown', 'seated_row',
+    'cable_crossover', 'leg_press', 'leg_ext', 'leg_curl', 'pullup_bar', 'dip', 'machines', 'treadmill', 'bike'];
 
   const GOALS = {
     mass:   { name: 'Набор массы', sets: 4, reps: '8–12', rest: '90 с', cardio: 0 },
@@ -129,10 +154,10 @@
 
   const CARDIO_ORDER = [['treadmill', 'Беговая дорожка'], ['elliptical', 'Эллипсоид'], ['bike', 'Велотренажёр'], ['spin', 'Сайкл'], ['rower', 'Гребной тренажёр'], ['airbike', 'Эйр-байк']];
 
-  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner' }) {
+  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner', program = 'auto' }) {
     const eq = new Set(eqList);
     const g = GOALS[goal] || GOALS.mass;
-    const split = SPLITS[days] || SPLITS[3];
+    const split = (PROGRAMS[program] || PROGRAMS.auto).d[days] || SPLITS[3];
     let sets = g.sets;
     if (level === 'beginner') sets = Math.max(2, sets - 1);
     const perDay = level === 'beginner' ? 5 : 6;
@@ -166,5 +191,5 @@
     });
   }
 
-  window.Workout = { EX, GOALS, buildPlan, available };
+  window.Workout = { EX, GOALS, PROGRAMS, TYPICAL, buildPlan, available };
 })();

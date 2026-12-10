@@ -4,18 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Shymyr — качалки Актобе</title>
-  <meta name="description" content="Карта тренажёрных залов Актобе, план тренировки под тренажёры твоего зала, питание и каталог полезной еды с КБЖУ.">
+  <meta name="description" content="Карта тренажёрных залов Актобе с ценами и контактами, план тренировки под тренажёры твоего зала, ИИ-тренер, питание на бюджет и каталог продуктов с КБЖУ.">
   <meta name="theme-color" content="#0e0f11">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
     <div class="brand"><span class="logo">S</span><div><b>Shymyr</b><small>качалки Актобе</small></div></div>
-    <button id="installBtn" class="ghost small" hidden>Установить</button>
+    <div class="top-r">
+      <button id="installBtn" class="ghost small" hidden>Установить</button>
+      <button id="meBtn" class="avatar-btn" aria-label="Профиль"></button>
+    </div>
   </header>
 
   <main>
@@ -24,10 +29,18 @@
       <div id="map"></div>
       <div class="panel">
         <div class="search-row">
-          <input id="gymSearch" type="search" placeholder="Поиск зала…" autocomplete="off">
+          <input id="gymSearch" type="search" placeholder="Поиск зала или адреса…" autocomplete="off">
         </div>
         <div class="chips" id="eqFilter"></div>
+        <div class="list-head"><span id="gymCount" class="muted small"></span>
+          <select id="gymSort" aria-label="Сортировка">
+            <option value="top">Популярные</option>
+            <option value="cheap">Дешевле</option>
+            <option value="rating">Рейтинг</option>
+          </select>
+        </div>
         <div id="gymList" class="gym-list"></div>
+        <p class="muted small">Цены, контакты и график — из 2GIS (декабрь 2026). Точный прайс уточняй у зала.</p>
       </div>
     </section>
 
@@ -35,9 +48,10 @@
     <section id="tab-train" class="tab">
       <div class="wrap">
         <h1>План тренировки</h1>
-        <p class="muted">План строится только из тренажёров, которые есть в выбранном зале.</p>
+        <p class="muted">Упражнения подбираются под тренажёры выбранного зала.</p>
         <div class="card">
           <label>Зал<select id="planGym"></select></label>
+          <label>Программа<select id="planProgram"></select></label>
           <div class="grid2">
             <label>Цель<select id="planGoal">
               <option value="mass">Набор массы</option>
@@ -59,21 +73,57 @@
       </div>
     </section>
 
+    <!-- ИИ-ТРЕНЕР -->
+    <section id="tab-ai" class="tab">
+      <div class="chat">
+        <div class="chat-head">
+          <div class="bot-ava">AI</div>
+          <div><b>ИИ-тренер</b><small id="aiCtx" class="muted"></small></div>
+          <button id="aiClear" class="ghost small">Очистить</button>
+        </div>
+        <div id="chatLog" class="chat-log" aria-live="polite"></div>
+        <div id="chatChips" class="chips chat-chips"></div>
+        <form id="chatForm" class="chat-form">
+          <input id="chatIn" type="text" placeholder="Спроси про тренировки, питание, восстановление…" autocomplete="off" maxlength="400">
+          <button class="primary send" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M3 20.5v-7l9-1.5-9-1.5v-7L22 12z"/></svg></button>
+        </form>
+      </div>
+    </section>
+
     <!-- ПИТАНИЕ -->
     <section id="tab-food" class="tab">
       <div class="wrap">
         <h1>Питание</h1>
-        <div class="seg" id="foodSeg">
+        <div class="seg seg4" id="foodSeg">
           <button data-v="today" class="on">Сегодня</button>
+          <button data-v="camera">Камера</button>
           <button data-v="catalog">Каталог</button>
-          <button data-v="budget">На бюджет</button>
+          <button data-v="budget">Меню</button>
         </div>
 
         <div id="food-today" class="sub on">
           <div id="todayTargets"></div>
           <h2>Съедено сегодня</h2>
           <div id="diaryList"></div>
-          <p class="muted small">Добавляй продукты из каталога кнопкой «+».</p>
+          <div class="row" style="margin-top:10px">
+            <button class="ghost" data-goto="camera">Сфотографировать еду</button>
+            <button class="ghost" data-goto="catalog">Добавить из каталога</button>
+          </div>
+        </div>
+
+        <div id="food-camera" class="sub">
+          <div class="card cam-card">
+            <label class="cam-drop" for="camIn">
+              <img id="camPreview" alt="" hidden>
+              <span id="camHint"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><b>Сфотографируй тарелку</b><small>или выбери фото из галереи</small></span>
+            </label>
+            <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+          </div>
+          <div id="camStep" hidden>
+            <p class="note">Автоматическое распознавание блюда по фото появится с подключением нейросети. Пока выбери, что на фото, — посчитаю КБЖУ и сохраню в дневник вместе с фото.</p>
+            <input id="camSearch" type="search" placeholder="Что на фото? Плов, курица, гречка…" autocomplete="off">
+            <div id="camPick" class="pick-list"></div>
+          </div>
         </div>
 
         <div id="food-catalog" class="sub">
@@ -88,16 +138,25 @@
               <option value="price">Дешевле</option>
             </select>
           </div>
-          <div id="foodList" class="food-list"></div>
+          <div id="foodList" class="food-grid"></div>
           <p class="muted small">КБЖУ на 100 г. Цены примерные (Актобе, декабрь 2026), в магазине могут отличаться.</p>
         </div>
 
         <div id="food-budget" class="sub">
-          <div class="card">
-            <label>Бюджет на день, ₸<input id="budgetIn" type="number" min="500" step="100" value="2500"></label>
-            <button id="budgetBtn" class="primary">Составить меню</button>
+          <form id="menuForm" class="card">
+            <div class="grid2">
+              <label>Бюджет в день, ₸<input id="budgetIn" type="number" min="500" step="100" value="2500"></label>
+              <label>На сколько дней<select id="menuDays"><option value="1">1 день</option><option value="3">3 дня</option><option value="5">5 дней</option><option value="7" selected>Неделя</option></select></label>
+              <label>Приёмов пищи<select id="menuMeals"><option>3</option><option selected>4</option><option>5</option></select></label>
+              <label>Цель<select id="menuGoal"><option value="">Из профиля</option><option value="mass">Набор массы</option><option value="cut">Похудение</option><option value="keep">Поддержание</option></select></label>
+            </div>
+            <div class="field-l">Аллергии и непереносимость</div>
+            <div class="chips wrap-chips" id="allergyChips"></div>
+            <div class="field-l">Вкусы <span class="muted small">— нажми: ♥ люблю → ✕ не ем → снять</span></div>
+            <div class="taste-grid" id="tasteChips"></div>
+            <button class="primary" type="submit">Составить меню</button>
             <p class="muted small" id="budgetNote"></p>
-          </div>
+          </form>
           <div id="budgetOut"></div>
         </div>
       </div>
@@ -107,6 +166,7 @@
     <section id="tab-me" class="tab">
       <div class="wrap">
         <h1>Профиль</h1>
+        <div id="accountCard"></div>
         <form id="profileForm" class="card">
           <div class="grid2">
             <label>Пол<select name="sex"><option value="m">Мужской</option><option value="f">Женский</option></select></label>
@@ -134,10 +194,45 @@
 
   <nav class="bottom">
     <button data-tab="map" class="on"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>Залы</button>
-    <button data-tab="train"><svg viewBox="0 0 24 24"><path d="M20.6 14.9 22 13.5l-1.4-1.4-3.5 3.5-8.6-8.6 3.5-3.5L10.6 2 9.2 3.4 7.8 2 5.6 4.2 4.2 2.8 2.8 4.2l1.4 1.4L2 7.8l1.4 1.4L2 10.6 3.4 12l3.5-3.5 8.6 8.6-3.5 3.5 1.4 1.4 1.4-1.4 1.4 1.4 2.2-2.2 1.4 1.4 1.4-1.4-1.4-1.4 2.2-2.2z"/></svg>Тренировка</button>
+    <button data-tab="train"><svg viewBox="0 0 24 24"><path d="M20.6 14.9 22 13.5l-1.4-1.4-3.5 3.5-8.6-8.6 3.5-3.5L10.6 2 9.2 3.4 7.8 2 5.6 4.2 4.2 2.8 2.8 4.2l1.4 1.4L2 7.8l1.4 1.4L2 10.6 3.4 12l3.5-3.5 8.6 8.6-3.5 3.5 1.4 1.4 1.4-1.4 1.4 1.4 2.2-2.2 1.4 1.4 1.4-1.4-1.4-1.4 2.2-2.2z"/></svg>План</button>
+    <button data-tab="ai"><svg viewBox="0 0 24 24"><path d="M12 2l1.9 5.6L19.5 9l-5.6 1.9L12 16.5l-1.9-5.6L4.5 9l5.6-1.4zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8L2.5 17.5l1.8-.7z"/></svg>ИИ-тренер</button>
     <button data-tab="food"><svg viewBox="0 0 24 24"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.1 1.7 3.8 3.8 4V22h2.5v-9c2-.2 3.7-1.9 3.7-4V2h-2v7zm5-3v8h2.5v8H21V2c-2.8 0-5 2.2-5 4z"/></svg>Питание</button>
     <button data-tab="me"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Профиль</button>
   </nav>
+
+  <!-- ЭКРАН ВХОДА -->
+  <div id="auth" class="auth" hidden>
+    <div class="auth-art" aria-hidden="true">
+      <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6ff3d" stop-opacity=".22"/><stop offset="1" stop-color="#d6ff3d" stop-opacity="0"/></linearGradient></defs>
+        <rect width="400" height="260" fill="url(#ag)"/>
+        <g stroke="#d6ff3d" stroke-width="2" fill="none" opacity=".35">
+          <path d="M0 200 Q100 150 200 190 T400 170"/><path d="M0 230 Q120 190 220 220 T400 205"/>
+        </g>
+        <g transform="translate(200 120)">
+          <rect x="-110" y="-8" width="220" height="16" rx="8" fill="#3a3f45"/>
+          <rect x="-96" y="-44" width="26" height="88" rx="6" fill="#d6ff3d"/>
+          <rect x="-66" y="-32" width="18" height="64" rx="5" fill="#b9e030"/>
+          <rect x="70" y="-44" width="26" height="88" rx="6" fill="#d6ff3d"/>
+          <rect x="48" y="-32" width="18" height="64" rx="5" fill="#b9e030"/>
+          <rect x="-96" y="-44" width="26" height="10" rx="5" fill="#f2ff9e"/>
+          <rect x="70" y="-44" width="26" height="10" rx="5" fill="#f2ff9e"/>
+        </g>
+      </svg>
+    </div>
+    <div class="auth-body">
+      <span class="logo lg">S</span>
+      <h1>Shymyr</h1>
+      <p class="auth-lead">34 качалки Актобе на карте, план тренировки под тренажёры твоего зала, ИИ-тренер и питание на бюджет.</p>
+      <div id="gBtn" class="g-btn-wrap"></div>
+      <button id="gFallback" class="g-fallback" type="button" hidden>
+        <svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Продолжить с Google
+      </button>
+      <button id="guestBtn" class="auth-guest" type="button">Продолжить без входа</button>
+      <p class="muted small auth-note">Входя, ты соглашаешься, что имя, почта и фото из Google сохранятся на этом устройстве для профиля.</p>
+    </div>
+  </div>
 
   <div id="sheet" class="sheet" hidden>
     <div class="sheet-bg" data-close></div>
@@ -148,11 +243,14 @@
   </div>
   <div id="toast" class="toast" hidden></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="config.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
   <script src="data/gyms.js"></script>
   <script src="data/foods.js"></script>
   <script src="js/workout.js"></script>
   <script src="js/nutrition.js"></script>
+  <script src="js/coach.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

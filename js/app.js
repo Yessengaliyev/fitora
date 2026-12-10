@@ -3,151 +3,230 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => Math.round(n).toLocaleString('ru-RU');
+  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
 
   // --- хранилище ---
   const store = {
     get(k, d) { try { const v = localStorage.getItem('shymyr_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('shymyr_' + k, JSON.stringify(v)); } catch {} },
   };
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-  const EQ = window.EQUIPMENT, FOODS = window.FOODS;
-  // сначала залы с распознанным оборудованием, внутри — по числу отзывов
-  const GYMS = window.GYMS.slice().sort((a, b) => (b.eq.length > 3) - (a.eq.length > 3) || b.reviews - a.reviews);
+  const EQ = window.EQUIPMENT, FOODS = window.FOODS, foodImg = window.foodImg;
+  const popScore = g => g.rating * Math.log10(g.reviews + 10);
+  const GYMS = window.GYMS.slice().sort((a, b) => popScore(b) - popScore(a));
+  const NUM = Object.fromEntries(GYMS.map((g, i) => [g.id, i + 1]));
   let profile = store.get('profile', null);
   let userEq = store.get('userEq', {}); // { gymId: { add:[], remove:[] } }
 
+  const gymById = id => GYMS.find(g => g.id === id);
+  const hasUserEq = g => !!(userEq[g.id] && (userEq[g.id].add.length || userEq[g.id].remove.length));
   function gymEq(g) {
     const u = userEq[g.id] || { add: [], remove: [] };
     const s = new Set(g.eq.filter(x => !u.remove.includes(x)));
     u.add.forEach(x => s.add(x));
     return s;
   }
-  const gymById = id => GYMS.find(g => g.id === id);
+  // Оборудование для плана: если тренажёры зала неизвестны — типичный набор качалки
+  function planEq(g) {
+    const s = gymEq(g);
+    if (g.eqKnown || hasUserEq(g)) return s;
+    Workout.TYPICAL.forEach(x => s.add(x));
+    return s;
+  }
+  const hasPool = g => gymEq(g).has('pool'), hasSauna = g => gymEq(g).has('sauna');
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false;
-    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2200);
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2400);
   }
+  const ICON = {
+    wa: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7c.1.2 1.9 2.9 4.6 4 1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>',
+    ig: '<svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.9 7.6c-.1-1.6-.4-3-1.6-4.2-1.2-1.2-2.6-1.5-4.2-1.6C14.5 1.7 9.5 1.7 7.9 1.8c-1.6.1-3 .4-4.2 1.6C2.5 4.6 2.2 6 2.1 7.6 2 9.2 2 14.8 2.1 16.4c.1 1.6.4 3 1.6 4.2 1.2 1.2 2.6 1.5 4.2 1.6 1.6.1 6.6.1 8.2 0 1.6-.1 3-.4 4.2-1.6 1.2-1.2 1.5-2.6 1.6-4.2.1-1.6.1-7.2 0-8.8zm-2.1 10.6a3.3 3.3 0 0 1-1.9 1.9c-1.3.5-4.4.4-5.9.4s-4.6.1-5.9-.4a3.3 3.3 0 0 1-1.9-1.9c-.5-1.3-.4-4.4-.4-5.9s-.1-4.6.4-5.9a3.3 3.3 0 0 1 1.9-1.9c1.3-.5 4.4-.4 5.9-.4s4.6-.1 5.9.4a3.3 3.3 0 0 1 1.9 1.9c.5 1.3.4 4.4.4 5.9s.1 4.6-.4 5.9z"/></svg>',
+    tel: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
+    map: '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+  };
 
   // --- вкладки ---
   let mapReady = false;
   function showTab(name) {
     $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
     $$('.bottom button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
-    if (name === 'map') { initMap(); setTimeout(() => map && map.invalidateSize(), 50); }
+    if (name === 'map') { initMap(); setTimeout(() => map && map.resize(), 50); }
     if (name === 'train') renderPlan();
+    if (name === 'ai') renderChat();
     if (name === 'food') renderToday();
+    if (name === 'me') renderAccount();
     try { sessionStorage.setItem('shymyr_tab', name); } catch {}
   }
   $$('.bottom button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $('#meBtn').addEventListener('click', () => showTab('me'));
 
-  // --- карта ---
+  // ================= КАРТА =================
   let map = null, markers = {};
-  let eqFilter = null, searchQ = '';
+  let filter = null, searchQ = '';
   const FILTERS = [
-    ['barbell', 'Штанга'], ['squat_rack', 'Рама для приседа'], ['smith', 'Смит'], ['dumbbells', 'Гантели'],
-    ['plate_loaded', 'Рычажные'], ['cable_crossover', 'Кроссовер'], ['leg_press', 'Жим ногами'],
-    ['pullup_bar', 'Турник'], ['lockers', 'Шкафчики'], ['pool', 'Бассейн'],
+    ['pool', 'Бассейн', g => hasPool(g)],
+    ['sauna', 'Сауна', g => hasSauna(g)],
+    ['cheap', 'До 15 000 ₸', g => g.prices.month && g.prices.month <= 15000],
+    ['women', 'Женский зал', g => g.services.some(s => /женск/i.test(s))],
+    ['known', 'Тренажёры известны', g => g.eqKnown || hasUserEq(g)],
+    ['single', 'Разовое посещение', g => g.prices.single],
+    ['trainer', 'Персональный тренер', g => g.services.includes('Персональный тренер')],
+    ['barbell', 'Штанга', g => gymEq(g).has('barbell')],
+    ['smith', 'Смит', g => gymEq(g).has('smith')],
+    ['plate_loaded', 'Рычажные', g => gymEq(g).has('plate_loaded')],
   ];
 
   function initMap() {
     if (mapReady) return;
     mapReady = true;
-    if (!window.L) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; return; }
-    map = L.map('map', { zoomControl: false, attributionControl: true }).setView([50.285, 57.17], 12);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
-    GYMS.forEach((g, i) => {
-      const icon = L.divIcon({ className: '', html: `<div class="pin" data-id="${g.id}"><span>${i + 1}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
-      markers[g.id] = L.marker([g.lat, g.lon], { icon, title: g.name }).addTo(map).on('click', () => openGym(g.id));
+    if (!window.maplibregl) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; renderGymList(); return; }
+    map = new maplibregl.Map({
+      container: 'map', style: 'https://tiles.openfreemap.org/styles/dark',
+      center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 18.5,
+      attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
+    });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    // авторские права OSM обязательны по лицензии — прячем в маленькую кнопку «i»
+    map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap' }), 'bottom-left');
+    map.on('load', () => { tidyLabels(); $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
+    GYMS.forEach(g => {
+      const el = document.createElement('button');
+      el.className = 'pin' + (hasPool(g) ? ' pool' : ''); el.dataset.id = g.id; el.title = g.name;
+      el.innerHTML = `<span>${NUM[g.id]}</span>`;
+      el.addEventListener('click', ev => { ev.stopPropagation(); openGym(g.id); });
+      markers[g.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(map);
     });
     renderGymList();
   }
+  // Подписи только по-русски (без дубля латиницей), без мусорных POI
+  function tidyLabels() {
+    const name = ['coalesce', ['get', 'name:ru'], ['get', 'name']];
+    for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol') continue;
+      if (/poi|housenumber/i.test(l.id)) { map.setLayoutProperty(l.id, 'visibility', 'none'); continue; }
+      const tf = map.getLayoutProperty(l.id, 'text-field');
+      if (tf && JSON.stringify(tf).includes('name')) map.setLayoutProperty(l.id, 'text-field', name);
+    }
+  }
 
   function gymMatches(g) {
-    if (eqFilter && !gymEq(g).has(eqFilter)) return false;
+    if (filter) { const f = FILTERS.find(x => x[0] === filter); if (f && !f[2](g)) return false; }
     if (searchQ && !(g.name + ' ' + g.address).toLowerCase().includes(searchQ)) return false;
     return true;
   }
-
   function renderFilters() {
-    $('#eqFilter').innerHTML = `<button class="chip ${!eqFilter ? 'on' : ''}" data-f="">Все</button>` +
-      FILTERS.map(([k, n]) => `<button class="chip ${eqFilter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('');
+    $('#eqFilter').innerHTML = `<button class="chip ${!filter ? 'on' : ''}" data-f="">Все</button>` +
+      FILTERS.map(([k, n]) => `<button class="chip ${filter === k ? 'on' : ''}" data-f="${k}">${n}</button>`).join('');
   }
   $('#eqFilter').addEventListener('click', e => {
     const b = e.target.closest('[data-f]'); if (!b) return;
-    eqFilter = b.dataset.f || null; renderFilters(); renderGymList();
+    filter = b.dataset.f || null; renderFilters(); renderGymList();
   });
   $('#gymSearch').addEventListener('input', e => { searchQ = e.target.value.trim().toLowerCase(); renderGymList(); });
+  $('#gymSort').addEventListener('change', renderGymList);
 
+  const priceLine = g => g.prices.month ? `от ${fmt(g.prices.month)} ₸/мес` : 'цена по запросу';
   function renderGymList() {
-    const list = GYMS.map((g, i) => ({ g, i })).filter(({ g }) => gymMatches(g));
-    $('#gymList').innerHTML = list.length ? list.map(({ g, i }) => `
-      <button class="gym" data-id="${g.id}">
-        <span class="num">${i + 1}</span>
+    const sort = $('#gymSort').value;
+    let list = GYMS.filter(gymMatches);
+    if (sort === 'cheap') list = list.slice().sort((a, b) => (a.prices.month || 1e9) - (b.prices.month || 1e9));
+    if (sort === 'rating') list = list.slice().sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+    $('#gymCount').textContent = `${list.length} из ${GYMS.length} залов`;
+    $('#gymList').innerHTML = list.length ? list.map(g => `
+      <button class="gym" data-id="${esc(g.id)}">
+        <span class="num">${NUM[g.id]}</span>
         <span class="meta"><b>${esc(g.name)}${profile?.gym === g.id ? '<span class="mine-badge">мой</span>' : ''}</b>
-          <span>${esc(g.address)} · ${gymEq(g).size ? gymEq(g).size + ' видов оборудования' : 'нет фото'}</span></span>
-        <span class="rt">★ ${g.rating.toFixed(1)}</span>
+          <span>${esc(g.address)}</span>
+          <span class="badges"><i class="price">${priceLine(g)}</i>${hasPool(g) ? '<i>бассейн</i>' : ''}${hasSauna(g) ? '<i>сауна</i>' : ''}${g.eqKnown ? '<i class="ok">тренажёры известны</i>' : ''}</span></span>
+        <span class="rt">★ ${g.rating.toFixed(1)}<small>${g.reviews}</small></span>
       </button>`).join('') : '<div class="empty">Ничего не найдено</div>';
-    GYMS.forEach(g => {
-      const el = markers[g.id] && markers[g.id].getElement();
-      if (el) el.style.opacity = gymMatches(g) ? 1 : 0.25;
-    });
+    GYMS.forEach(g => { const el = markers[g.id] && markers[g.id].getElement(); if (el) el.classList.toggle('dim', !gymMatches(g)); });
   }
   $('#gymList').addEventListener('click', e => { const b = e.target.closest('.gym'); if (b) openGym(b.dataset.id); });
 
-  // --- карточка зала ---
+  // ================= КАРТОЧКА ЗАЛА =================
+  const waText = g => `Здравствуйте! Нашёл ваш зал «${g.name}» в приложении Shymyr. Подскажите, пожалуйста, какие тренажёры у вас есть и актуальные цены на абонементы?`;
+  function contactButtons(g) {
+    const b = [];
+    if (g.wa) b.push(`<a class="cbtn wa" href="https://wa.me/${esc(g.wa)}?text=${encodeURIComponent(waText(g))}" target="_blank" rel="noopener">${ICON.wa}<span>Спросить про тренажёры</span></a>`);
+    if (g.phone) b.push(`<a class="cbtn" href="tel:${esc(g.phone)}">${ICON.tel}<span>Позвонить</span></a>`);
+    if (g.ig) b.push(`<a class="cbtn ig" href="https://instagram.com/${esc(g.ig)}" target="_blank" rel="noopener">${ICON.ig}<span>Инстаграм</span></a>`);
+    if (g.gis) b.push(`<a class="cbtn" href="https://2gis.kz/aktobe/firm/${esc(g.gis)}" target="_blank" rel="noopener">${ICON.map}<span>2GIS</span></a>`);
+    else if (g.gmaps) b.push(`<a class="cbtn" href="${esc(g.gmaps)}" target="_blank" rel="noopener">${ICON.map}<span>Google Карты</span></a>`);
+    return b.length ? `<div class="contacts">${b.join('')}</div>` : '';
+  }
+  function priceBlock(g) {
+    const p = g.prices;
+    if (!p.month && !p.year) return `<div class="prices empty-p"><span>Цены не указаны — спроси у зала в WhatsApp или по телефону.</span></div>`;
+    return `<div class="prices">
+      ${p.month ? `<div><small>Месяц</small><b>от ${fmt(p.month)} ₸</b></div>` : ''}
+      ${p.year ? `<div><small>Год</small><b>от ${fmt(p.year)} ₸</b><em>≈ ${fmt(p.year / 12)} ₸/мес</em></div>` : ''}
+      <div><small>Разовое</small><b>${p.single ? 'можно' : 'нет данных'}</b></div>
+    </div><p class="muted small">Минимальные цены из 2GIS. Скидки студентам, утренние и дневные абонементы — уточняй у зала.</p>`;
+  }
   function openGym(id) {
     const g = gymById(id); if (!g) return;
-    if (map) map.setView([g.lat, g.lon], Math.max(map.getZoom(), 14), { animate: true });
+    if (map) map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
     const eq = gymEq(g);
     const u = userEq[g.id] || { add: [], remove: [] };
     const groups = {};
-    eq.forEach(k => { const e = EQ[k]; if (e) (groups[e.group] = groups[e.group] || []).push(k); });
+    eq.forEach(k => { const e = EQ[k]; if (e && e.group !== 'amenity') (groups[e.group] = groups[e.group] || []).push(k); });
+    const known = g.eqKnown || hasUserEq(g);
     const groupHtml = Object.keys(window.EQ_GROUPS).filter(gr => groups[gr]).map(gr => `
       <div class="eq-group"><h4>${window.EQ_GROUPS[gr]}</h4>
         <div class="tags">${groups[gr].map(k => `<span class="tag ${u.add.includes(k) ? 'user' : ''}">${EQ[k].name}</span>`).join('')}</div>
-      </div>`).join('') || '<p class="muted">Оборудование пока не определено.</p>';
-
+      </div>`).join('');
+    const amen = [...eq].filter(k => EQ[k]?.group === 'amenity' && !['pool', 'sauna', 'massage', 'solarium'].includes(k));
+    const relax = ['pool', 'sauna', 'massage', 'solarium'].filter(k => eq.has(k));
     const editTags = Object.keys(EQ).map(k => `<button class="tag btn ${eq.has(k) ? 'on' : ''}" data-eq="${k}">${EQ[k].name}</button>`).join('');
     const isMine = profile?.gym === g.id;
 
     $('#sheetContent').innerHTML = `
       <h2>${esc(g.name)}</h2>
-      <div class="muted small">${esc(g.vibe)} · <span style="color:var(--warn)">★ ${g.rating.toFixed(1)}</span> (${g.reviews} отзывов в Google)</div>
+      <div class="muted small">${esc(g.vibe)} · <span style="color:var(--warn)">★ ${g.rating.toFixed(1)}</span> · ${g.reviews} отзывов в ${g.src}</div>
+      ${contactButtons(g)}
       <div class="kv">
-        <span>📍</span><span>${esc(g.address)}</span>
-        <span>🕒</span><span>${esc(g.hours)}</span>
-        ${g.phone ? `<span>📞</span><a href="tel:${g.phone.replace(/[^\d+]/g, '')}">${esc(g.phone)}</a>` : ''}
-        ${g.site ? `<span>🌐</span><a href="${esc(g.site)}" target="_blank" rel="noopener">${esc(g.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}
-        ${g.price ? `<span>💳</span><span>${esc(g.price)}</span>` : ''}
+        <span>${ICON.map}</span><span>${esc(g.address)}</span>
+        <span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg></span><span>${esc(g.hours)}</span>
+        ${g.site ? `<span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.4 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.8-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"/></svg></span><a href="${esc(g.site)}" target="_blank" rel="noopener">${esc(g.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}
       </div>
-      <div class="ai-box"><b>ИИ посмотрел фото зала:</b> ${esc(g.ai)}</div>
-      ${groupHtml}
-      <div class="row" style="margin-top:12px">
+      <h3 class="sec">Абонементы</h3>
+      ${priceBlock(g)}
+      ${relax.length ? `<h3 class="sec">Отдых и восстановление</h3>
+        <div class="relax">${relax.map(k => `<span>${EQ[k].name}${k === 'pool' && g.pool ? ` · ${esc(g.pool)}` : ''}</span>`).join('')}</div>
+        <p class="muted small">Бассейн и сауна — не для тренировки, а для отдыха: плавай спокойно в день отдыха, в сауну — после силовой.</p>` : ''}
+      ${g.services.length ? `<h3 class="sec">Услуги</h3><div class="tags">${g.services.map(s => `<span class="tag">${esc(s)}</span>`).join('')}</div>` : ''}
+      <h3 class="sec">Тренажёры</h3>
+      ${known ? `${g.ai ? `<div class="ai-box"><b>ИИ посмотрел фото зала:</b> ${esc(g.ai)}</div>` : ''}${groupHtml}`
+        : `<div class="unknown-eq"><b>Тренажёры этого зала пока не знаем.</b> Посмотри фото в инстаграме зала или спроси в WhatsApp — кнопка выше. А если уже был там — отметь, что есть, и план подстроится.</div>`}
+      ${amen.length ? `<div class="eq-group"><h4>Удобства</h4><div class="tags">${amen.map(k => `<span class="tag">${EQ[k].name}</span>`).join('')}</div></div>` : ''}
+      <div class="row" style="margin-top:14px">
         <button class="primary" data-act="plan">План под этот зал</button>
       </div>
       <div class="row" style="margin-top:8px">
         <button class="ghost" data-act="mine">${isMine ? '✓ Мой зал' : 'Это мой зал'}</button>
-        <a class="ghost" style="text-align:center;text-decoration:none;color:var(--text)" href="${esc(g.gmaps)}" target="_blank" rel="noopener">Фото и отзывы ↗</a>
+        <button class="ghost" data-act="ask">Спросить ИИ-тренера</button>
       </div>
-      <details class="edit"><summary>ИИ ошибся? Отметь, что есть в зале</summary>
+      <details class="edit" ${known ? '' : 'open'}><summary>${known ? 'ИИ ошибся? Отметь, что есть в зале' : 'Отметь тренажёры, которые есть в зале'}</summary>
         <p class="muted small">Нажимай, чтобы добавить или убрать. Правки сохраняются на твоём устройстве и сразу учитываются в плане.</p>
         <div class="tags">${editTags}</div>
       </details>`;
     $('#sheet').hidden = false;
     $('#sheet').dataset.gym = g.id;
+    $('#sheet').dataset.mode = 'gym';
   }
 
   $('#sheet').addEventListener('click', e => {
-    if (e.target.closest('[data-close]')) { $('#sheet').hidden = true; return; }
+    if (e.target.closest('[data-close]')) { closeSheet(); return; }
+    const mode = $('#sheet').dataset.mode;
+    if (mode === 'food') return onFoodSheet(e);
     const id = $('#sheet').dataset.gym, g = gymById(id);
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'plan') { $('#planGym').value = id; $('#sheet').hidden = true; showTab('train'); return; }
+    if (act === 'plan') { $('#planGym').value = id; closeSheet(); showTab('train'); return; }
+    if (act === 'ask') { closeSheet(); $('#planGym').value = id; showTab('ai'); sendChat(`Составь программу под зал ${g.name}`); return; }
     if (act === 'mine') {
       profile = { ...(profile || {}), gym: id }; store.set('profile', profile);
       fillGymSelects(); renderGymList(); openGym(id); toast('Сохранил: ' + g.name); return;
@@ -156,8 +235,7 @@
     if (t) {
       const k = t.dataset.eq;
       const u = userEq[id] || { add: [], remove: [] };
-      const base = g.eq.includes(k);
-      const has = gymEq(g).has(k);
+      const base = g.eq.includes(k), has = gymEq(g).has(k);
       if (has) { if (base) u.remove.push(k); else u.add = u.add.filter(x => x !== k); }
       else { if (base) u.remove = u.remove.filter(x => x !== k); else u.add.push(k); }
       userEq[id] = u; store.set('userEq', userEq);
@@ -165,56 +243,130 @@
       renderGymList();
     }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').hidden = true; });
+  const closeSheet = () => { $('#sheet').hidden = true; };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
-  // --- план тренировки ---
+  // ================= ПЛАН ТРЕНИРОВКИ =================
+  $('#planProgram').innerHTML = Object.entries(Workout.PROGRAMS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
   function fillGymSelects() {
-    const opts = GYMS.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    const opts = GYMS.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
     const pg = $('#planGym'), cur = pg.value;
     pg.innerHTML = opts; pg.value = cur || profile?.gym || GYMS[0].id;
     $('#profileGym').innerHTML = '<option value="">— не выбран —</option>' + opts;
     $('#profileGym').value = profile?.gym || '';
   }
+  const buildFor = (g, o) => Workout.buildPlan({ eqList: [...planEq(g)], goal: o.goal, days: o.days, level: o.level, program: o.program });
 
-  function renderPlan() {
-    const g = gymById($('#planGym').value) || GYMS[0];
-    const eq = gymEq(g);
-    const goal = $('#planGoal').value, days = +$('#planDays').value, level = $('#planLevel').value;
-    store.set('planOpts', { goal, days, level });
-    const plan = Workout.buildPlan({ eqList: [...eq], goal, days, level });
-    const G = Workout.GOALS[goal];
-    const swaps = plan.flatMap(d => d.items.filter(x => x.swapped)).length;
-    const head = eq.size < 4
-      ? `<div class="card" style="border-color:var(--warn)"><b>Мало данных об оборудовании.</b> <span class="muted">Для «${esc(g.name)}» ИИ почти ничего не нашёл на фото, поэтому план собран в основном из упражнений с собственным весом. Отметь тренажёры в карточке зала, и план обновится.</span></div>`
-      : `<p class="note">${esc(g.name)}: учтено ${eq.size} видов оборудования. ${G.name}: ${level === 'beginner' ? Math.max(2, G.sets - 1) : G.sets} подхода × ${G.reps}, отдых ${G.rest}.${swaps ? ` Заменено упражнений: ${swaps} (такого тренажёра в зале нет).` : ''}</p>`;
-    $('#planOut').innerHTML = head + plan.map(d => `
+  function planHtml(plan, g, o) {
+    const G = Workout.GOALS[o.goal];
+    const sets = o.level === 'beginner' ? Math.max(2, G.sets - 1) : G.sets;
+    const known = g.eqKnown || hasUserEq(g);
+    const head = `<p class="note">${esc(g.name)} · ${esc(Workout.PROGRAMS[o.program].name)} · ${G.name}: ${sets} подхода × ${G.reps}, отдых ${G.rest}.</p>` +
+      (known ? '' : `<div class="card warn-card"><b>Тренажёры зала пока неизвестны.</b> <span class="muted">План собран под типичную качалку. Спроси у зала в WhatsApp или отметь тренажёры в карточке зала — план обновится.</span></div>`);
+    const days = plan.map(d => `
       <div class="day">
         <div class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр.</span></div>
         ${d.items.map(x => `
           <div class="ex">
             <b>${esc(x.name)}</b><span class="sr">${x.sets}×${x.reps}</span>
-            <span class="mus">${esc(x.muscle)}${x.equip.length ? ' · ' + x.equip.map(k => EQ[k]?.name).filter(Boolean).join(', ') : ' · без оборудования'}</span>
-            ${x.swapped ? `<span class="swap">вместо «${esc(x.swapped)}»: такого тренажёра нет</span>` : ''}
+            <span class="mus">${esc(x.muscle)}</span>
           </div>`).join('')}
-        ${d.extra.map(t => `<p class="note">➕ ${esc(t)}</p>`).join('')}
-      </div>`).join('') +
-      `<p class="muted small">Разминка 5–10 минут перед каждой тренировкой. Вес подбирай так, чтобы последние 1–2 повторения давались тяжело, но с правильной техникой. Боль в суставах — повод остановиться.</p>`;
+        ${d.extra.map(t => `<p class="note">+ ${esc(t)}</p>`).join('')}
+      </div>`).join('');
+    const relax = (hasPool(g) || hasSauna(g)) ? `<div class="card relax-card"><b>Отдых в этом зале</b><p class="muted small" style="margin:4px 0 0">${
+      [hasPool(g) && 'Бассейн: 20–30 минут спокойного плавания в день отдыха — разгружает спину и суставы.', hasSauna(g) && 'Сауна: после тренировки 2–3 захода по 8–12 минут, пей воду. Перед тренировкой не надо.'].filter(Boolean).join(' ')}</p></div>` : '';
+    return head + days + relax;
   }
-  ['#planGym', '#planGoal', '#planDays', '#planLevel'].forEach(s => $(s).addEventListener('change', renderPlan));
 
-  // --- питание ---
-  $('#foodSeg').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    $$('#foodSeg button').forEach(x => x.classList.toggle('on', x === b));
-    $$('.sub').forEach(s => s.classList.toggle('on', s.id === 'food-' + b.dataset.v));
-    if (b.dataset.v === 'today') renderToday();
-    if (b.dataset.v === 'catalog') renderFoods();
-    if (b.dataset.v === 'budget') budgetNote();
+  function renderPlan() {
+    const g = gymById($('#planGym').value) || GYMS[0];
+    const o = { goal: $('#planGoal').value, days: +$('#planDays').value, level: $('#planLevel').value, program: $('#planProgram').value };
+    store.set('planOpts', o);
+    const plan = buildFor(g, o);
+    $('#planOut').innerHTML = planHtml(plan, g, o) +
+      `<button class="ghost wide" id="planAsk">Спросить ИИ-тренера про этот план</button>
+       <p class="muted small">Разминка 5–10 минут перед каждой тренировкой. Вес подбирай так, чтобы последние 1–2 повторения давались тяжело, но с правильной техникой. Боль в суставах — повод остановиться.</p>`;
+    $('#planAsk').onclick = () => { showTab('ai'); sendChat('Фулбоди или сплит? Что мне лучше подходит'); };
+  }
+  ['#planGym', '#planGoal', '#planDays', '#planLevel', '#planProgram'].forEach(s => $(s).addEventListener('change', renderPlan));
+
+  // ================= ИИ-ТРЕНЕР =================
+  let chat = store.get('chat', []);
+  function coachCtx() {
+    const g = gymById($('#planGym').value) || gymById(profile?.gym) || null;
+    const po = store.get('planOpts', {});
+    const u = Auth.user();
+    return {
+      profile, targets: Nutrition.targets(profile), gym: g && { ...g, eq: [...gymEq(g)], eqKnown: g.eqKnown || hasUserEq(g) },
+      gyms: GYMS.map(x => ({ name: x.name, eq: [...gymEq(x)] })), level: po.level, days: po.days,
+      goal: po.goal || ({ mass: 'mass', cut: 'cut', keep: 'tone' }[profile?.goal]), user: u?.name,
+      buildPlan: o => buildFor(gymById(g?.id) || GYMS[0], o),
+    };
+  }
+  function renderBlock(b, i) {
+    if (b.t === 'text') return `<p>${md(b.v)}</p>`;
+    if (b.t === 'action') return `<button class="ghost small" data-chat-act="${esc(b.v)}">${esc(b.label)}</button>`;
+    if (b.t === 'plan') return `<div class="chat-plan">${b.plan.map(d => `<div class="cp-day"><b>День ${d.day}: ${esc(d.title)}</b>${d.items.map(x => `<span>${esc(x.name)} <em>${x.sets}×${x.reps}</em></span>`).join('')}</div>`).join('')}
+      <button class="primary small" data-use-plan='${esc(JSON.stringify(b.opts))}'>Сделать моим планом</button></div>`;
+    return '';
+  }
+  function renderChat() {
+    const ctx = coachCtx();
+    $('#aiCtx').textContent = [ctx.gym ? 'зал: ' + ctx.gym.name : 'зал не выбран', profile?.weight ? `${profile.weight} кг` : 'профиль не заполнен'].join(' · ');
+    const log = $('#chatLog');
+    log.innerHTML = (chat.length ? '' : `<div class="msg bot"><p>Привет${Auth.user() ? ', ' + esc(Auth.user().name.split(' ')[0]) : ''}! Я ИИ-тренер Shymyr. Составлю программу под тренажёры твоего зала (фулбоди, сплит, верх/низ, пуш/пул/ноги), посчитаю калории и белок, подскажу по технике, питанию и восстановлению.</p></div>`) +
+      chat.map(m => m.role === 'user' ? `<div class="msg me"><p>${esc(m.text)}</p></div>` : `<div class="msg bot">${m.blocks.map(renderBlock).join('')}</div>`).join('');
+    $('#chatChips').innerHTML = Coach.SUGGEST.map(s => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+    log.scrollTop = log.scrollHeight;
+  }
+  async function sendChat(text) {
+    text = text.trim(); if (!text) return;
+    chat.push({ role: 'user', text });
+    renderChat();
+    const log = $('#chatLog');
+    log.insertAdjacentHTML('beforeend', '<div class="msg bot typing"><i></i><i></i><i></i></div>');
+    log.scrollTop = log.scrollHeight;
+    const history = chat.slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text || m.blocks.filter(b => b.t === 'text').map(b => b.v).join('\n') }));
+    const [blocks] = await Promise.all([Coach.reply(text, coachCtx(), history.slice(0, -1)), new Promise(r => setTimeout(r, 450))]);
+    chat.push({ role: 'bot', blocks });
+    chat = chat.slice(-40); store.set('chat', chat);
+    renderChat();
+  }
+  $('#chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#chatIn').value; $('#chatIn').value = ''; sendChat(v); });
+  $('#chatChips').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) sendChat(b.dataset.q); });
+  $('#aiClear').addEventListener('click', () => { chat = []; store.set('chat', chat); renderChat(); });
+  $('#chatLog').addEventListener('click', e => {
+    const u = e.target.closest('[data-use-plan]');
+    if (u) {
+      const o = JSON.parse(u.dataset.usePlan);
+      $('#planGoal').value = o.goal; $('#planDays').value = o.days; $('#planLevel').value = o.level; $('#planProgram').value = o.program;
+      showTab('train'); toast('План сохранён'); return;
+    }
+    const a = e.target.closest('[data-chat-act]');
+    if (a && a.dataset.chatAct === 'profile') showTab('me');
   });
 
+  // ================= ПИТАНИЕ =================
+  function showFoodSub(v) {
+    $$('#foodSeg button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    $$('.sub').forEach(s => s.classList.toggle('on', s.id === 'food-' + v));
+    if (v === 'today') renderToday();
+    if (v === 'catalog') renderFoods();
+    if (v === 'budget') budgetNote();
+    if (v === 'camera') renderCamPick();
+  }
+  $('#foodSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showFoodSub(b.dataset.v); });
+  $$('[data-goto]').forEach(b => b.addEventListener('click', () => showFoodSub(b.dataset.goto)));
+
+  const ava = (f, cls = '') => `<img class="ava ${cls}" src="${foodImg(f)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+
+  // --- каталог ---
   let foodCat = 'all', foodQ = '';
   function renderFoodCats() {
-    $('#foodCats').innerHTML = Object.entries(window.FOOD_CATS).map(([k, n]) => `<button class="chip ${foodCat === k ? 'on' : ''}" data-c="${k}">${n}</button>`).join('');
+    $('#foodCats').innerHTML = Object.entries(window.FOOD_CATS).map(([k, n]) => {
+      const sample = k === 'all' ? null : FOODS.find(f => f.cat === k);
+      return `<button class="chip cat ${foodCat === k ? 'on' : ''}" data-c="${k}">${sample ? `<img src="${foodImg(sample)}" alt="" loading="lazy">` : ''}${n}</button>`;
+    }).join('');
   }
   $('#foodCats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; foodCat = b.dataset.c; renderFoodCats(); renderFoods(); });
   $('#foodSearch').addEventListener('input', e => { foodQ = e.target.value.trim().toLowerCase(); renderFoods(); });
@@ -226,31 +378,56 @@
     const key = { ppt: f => -Nutrition.proteinPer100tg(f), p: f => -f.p, kcal: f => f.kcal, price: f => Nutrition.ppg(f) }[sort];
     list = list.slice().sort((a, b) => key(a) - key(b));
     $('#foodList').innerHTML = list.map(f => `
-      <div class="food">
-        <div>
+      <div class="fcard">
+        <div class="fava">${ava(f)}</div>
+        <div class="fbody">
           <b>${esc(f.name)}</b>
-          <div class="macros"><span>${f.kcal} ккал</span><span><i class="mP">Б</i> ${f.p}</span><span><i class="mF">Ж</i> ${f.f}</span><span><i class="mC">У</i> ${f.c}</span></div>
-          <div class="price">~${fmt(f.price)} ₸ за ${f.pack >= 1000 ? f.pack / 1000 + ' кг' : f.pack + ' г'} · ${esc(f.where)}</div>
-          ${f.p > 0 ? `<div class="ppt">${Nutrition.proteinPer100tg(f).toFixed(1)} г белка за 100 ₸</div>` : ''}
+          <div class="kcal">${f.kcal} ккал <small>на 100 г</small></div>
+          <div class="macros"><span><i class="mP">Б</i> ${f.p}</span><span><i class="mF">Ж</i> ${f.f}</span><span><i class="mC">У</i> ${f.c}</span></div>
+          <div class="price">~${fmt(f.price)} ₸ / ${f.pack >= 1000 ? f.pack / 1000 + ' кг' : f.pack + ' г'}</div>
+          ${f.p >= 5 && f.cat !== 'dish' ? `<div class="ppt">${Nutrition.proteinPer100tg(f).toFixed(1)} г белка за 100 ₸</div>` : ''}
+          <div class="where">${esc(f.where)}</div>
         </div>
         <button class="add" data-add="${f.id}" aria-label="Добавить в дневник">+</button>
       </div>`).join('') || '<div class="empty">Ничего не найдено</div>';
   }
-  $('#foodList').addEventListener('click', e => {
-    const b = e.target.closest('[data-add]'); if (!b) return;
-    const f = FOODS.find(x => x.id === b.dataset.add);
-    const g = prompt(`${f.name}: сколько граммов?`, f.portion);
-    const grams = parseFloat(g);
-    if (!grams || grams <= 0) return;
-    const d = store.get('diary', {}); (d[today()] = d[today()] || []).push({ id: f.id, g: grams });
-    store.set('diary', d); toast(`Добавлено: ${f.name}, ${grams} г`);
-  });
+  $('#foodList').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) openFoodSheet(b.dataset.add); });
 
+  // --- окно «сколько граммов» ---
+  let pendingPhoto = null;
+  function openFoodSheet(id, photo = null) {
+    const f = FOODS.find(x => x.id === id); if (!f) return;
+    pendingPhoto = photo;
+    $('#sheetContent').innerHTML = `
+      <div class="fs-head">${ava(f, 'big')}<div><h2>${esc(f.name)}</h2><div class="muted small">${f.kcal} ккал · Б ${f.p} · Ж ${f.f} · У ${f.c} на 100 г</div></div></div>
+      <label>Сколько граммов<input id="fsGrams" type="number" min="1" max="3000" value="${f.portion}" inputmode="numeric"></label>
+      <div class="chips">${[...new Set([f.portion, 50, 100, 150, 200, 300])].sort((a, b) => a - b).map(g => `<button class="chip" data-g="${g}">${g} г</button>`).join('')}</div>
+      <div id="fsCalc" class="fs-calc"></div>
+      <button class="primary" data-food-add="${f.id}">Добавить в дневник</button>`;
+    $('#sheet').dataset.mode = 'food';
+    $('#sheet').hidden = false;
+    const calc = () => { const g = +$('#fsGrams').value || 0; $('#fsCalc').innerHTML = `<b>${fmt(f.kcal * g / 100)} ккал</b> · Б ${fmt(f.p * g / 100)} · Ж ${fmt(f.f * g / 100)} · У ${fmt(f.c * g / 100)}`; };
+    $('#fsGrams').addEventListener('input', calc); calc();
+  }
+  function onFoodSheet(e) {
+    const g = e.target.closest('[data-g]');
+    if (g) { $('#fsGrams').value = g.dataset.g; $('#fsGrams').dispatchEvent(new Event('input')); return; }
+    const a = e.target.closest('[data-food-add]');
+    if (a) {
+      const f = FOODS.find(x => x.id === a.dataset.foodAdd), grams = +$('#fsGrams').value;
+      if (!grams || grams <= 0) return;
+      const d = store.get('diary', {}); (d[today()] = d[today()] || []).push({ id: f.id, g: grams, ph: pendingPhoto || undefined, t: Date.now() });
+      store.set('diary', d); closeSheet(); toast(`Добавлено: ${f.name}, ${grams} г`);
+      if (pendingPhoto) { pendingPhoto = null; resetCam(); showFoodSub('today'); }
+      else renderToday();
+    }
+  }
+
+  // --- сегодня ---
   function bar(label, val, max, color) {
     const pct = max ? Math.min(100, (val / max) * 100) : 0;
     return `<div><div class="bar-l"><span>${label}</span><span>${fmt(val)} / ${fmt(max)}</span></div><div class="bar"><div style="width:${pct}%;background:${color}"></div></div></div>`;
   }
-
   function renderToday() {
     const t = Nutrition.targets(profile);
     const items = (store.get('diary', {})[today()] || []).map((it, i) => ({ ...it, i, f: FOODS.find(f => f.id === it.id) })).filter(x => x.f);
@@ -264,7 +441,7 @@
       </div></div>` : `<div class="card"><b>Заполни профиль</b><p class="muted small">Чтобы посчитать твою норму калорий и БЖУ.</p><button class="primary" id="goProfile">Открыть профиль</button></div>`;
     $('#goProfile')?.addEventListener('click', () => showTab('me'));
     $('#diaryList').innerHTML = items.length ? items.map(x => `
-      <div class="diary-item"><span>${esc(x.f.name)} · ${x.g} г</span><span class="muted">${fmt(x.f.kcal * x.g / 100)} ккал <button data-del="${x.i}" aria-label="Удалить">✕</button></span></div>`).join('')
+      <div class="diary-item">${x.ph ? `<img class="ava ph" src="${x.ph}" alt="">` : ava(x.f)}<span class="di-name">${esc(x.f.name)}<small>${x.g} г</small></span><span class="muted">${fmt(x.f.kcal * x.g / 100)} ккал <button data-del="${x.i}" aria-label="Удалить">✕</button></span></div>`).join('')
       : '<div class="empty">Пока пусто</div>';
   }
   $('#diaryList').addEventListener('click', e => {
@@ -272,32 +449,100 @@
     const d = store.get('diary', {}); (d[today()] || []).splice(+b.dataset.del, 1); store.set('diary', d); renderToday();
   });
 
-  function budgetNote() {
-    const t = Nutrition.targets(profile);
-    $('#budgetNote').textContent = t ? `Твоя норма: ${fmt(t.kcal)} ккал, белок ${t.protein} г.` : 'Сначала заполни профиль: без него считаю норму для 70 кг, цель «масса».';
+  // --- камера ---
+  let camThumb = null;
+  $('#camIn').addEventListener('change', e => {
+    const file = e.target.files[0]; if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'), s = 160 / Math.max(img.width, img.height);
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      camThumb = c.toDataURL('image/jpeg', 0.7);
+      $('#camPreview').src = URL.createObjectURL(file); $('#camPreview').hidden = false; $('#camHint').hidden = true;
+      $('#camStep').hidden = false; renderCamPick(); $('#camSearch').focus();
+    };
+    img.src = URL.createObjectURL(file);
+  });
+  function resetCam() { camThumb = null; $('#camIn').value = ''; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
+  function renderCamPick() {
+    const q = $('#camSearch').value.trim().toLowerCase();
+    const list = FOODS.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.cat === 'dish') - (a.cat === 'dish')).slice(0, 18);
+    $('#camPick').innerHTML = list.map(f => `<button class="pick" data-pick="${f.id}">${ava(f)}<span>${esc(f.name)}</span></button>`).join('') || '<div class="empty">Не нашёл — попробуй другое слово</div>';
   }
-  $('#budgetBtn').addEventListener('click', () => {
-    const t = Nutrition.targets(profile) || Nutrition.targets({ sex: 'm', age: 20, height: 175, weight: 70, goal: 'mass', activity: 'light' });
+  $('#camSearch').addEventListener('input', renderCamPick);
+  $('#camPick').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb); });
+
+  // --- меню на бюджет ---
+  let allergies = new Set(store.get('allergies', []));
+  let tastes = store.get('tastes', {}); // id -> 'like' | 'no'
+  const TASTE_IDS = ['chicken', 'beef', 'horse', 'liver', 'pollock', 'tuna', 'mackerel', 'eggs', 'cottage5', 'kefir', 'milk', 'cheese', 'kurt',
+    'buckwheat', 'rice', 'oats', 'pasta', 'lentils', 'chickpeas', 'bread', 'potato', 'cabbage', 'carrot', 'tomato', 'broccoli', 'banana', 'apple', 'peanut_butter'];
+  function renderMenuForm() {
+    $('#allergyChips').innerHTML = Object.entries(window.ALLERGENS).map(([k, n]) => `<button type="button" class="chip ${allergies.has(k) ? 'on danger' : ''}" data-al="${k}">${n}</button>`).join('');
+    $('#tasteChips').innerHTML = TASTE_IDS.map(id => {
+      const f = FOODS.find(x => x.id === id); const st = tastes[id];
+      const blocked = (f.al || []).some(a => allergies.has(a));
+      return `<button type="button" class="taste ${st || ''} ${blocked ? 'blocked' : ''}" data-taste="${id}" ${blocked ? 'disabled' : ''}>${ava(f)}<span>${esc(f.name.replace(/\s*\(.*\)/, ''))}</span>${st === 'like' ? '<i>♥</i>' : st === 'no' ? '<i>✕</i>' : ''}</button>`;
+    }).join('');
+  }
+  $('#allergyChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-al]'); if (!b) return;
+    const k = b.dataset.al; allergies.has(k) ? allergies.delete(k) : allergies.add(k);
+    store.set('allergies', [...allergies]); renderMenuForm();
+  });
+  $('#tasteChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-taste]'); if (!b) return;
+    const id = b.dataset.taste; tastes[id] = !tastes[id] ? 'like' : tastes[id] === 'like' ? 'no' : undefined;
+    if (!tastes[id]) delete tastes[id];
+    store.set('tastes', tastes); renderMenuForm();
+  });
+  function menuTargets() {
+    const goal = $('#menuGoal').value;
+    const base = profile?.weight ? profile : { sex: 'm', age: 20, height: 175, weight: 70, goal: 'mass', activity: 'light' };
+    return Nutrition.targets(goal ? { ...base, goal } : base);
+  }
+  function budgetNote() {
+    const t = menuTargets();
+    $('#budgetNote').textContent = (profile?.weight ? '' : 'Профиль не заполнен — считаю для 70 кг. ') + `Норма: ${fmt(t.kcal)} ккал, белок ${t.protein} г в день.`;
+  }
+  $('#menuGoal').addEventListener('change', budgetNote);
+  let menuDay = 0, lastMenu = null;
+  $('#menuForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = menuTargets();
     const budget = Math.max(300, +$('#budgetIn').value || 0);
-    const r = Nutrition.budgetPlan(FOODS, t, budget);
-    const kOk = r.kcal >= t.kcal * 0.9, pOk = r.p >= t.protein * 0.9;
+    const exclude = new Set(FOODS.filter(f => (f.al || []).some(a => allergies.has(a)) || tastes[f.id] === 'no').map(f => f.id));
+    const like = new Set(Object.keys(tastes).filter(k => tastes[k] === 'like'));
+    lastMenu = { r: Nutrition.menuPlan(FOODS, t, budget, { days: +$('#menuDays').value, meals: +$('#menuMeals').value, exclude, like }), t, budget };
+    menuDay = 0; renderMenu();
+    $('#budgetOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  function renderMenu() {
+    const { r, t, budget } = lastMenu;
+    const d = r.days[menuDay];
+    const kOk = d.kcal >= t.kcal * 0.9, pOk = d.p >= t.protein * 0.9;
     $('#budgetOut').innerHTML = `
+      ${r.days.length > 1 ? `<div class="chips day-tabs">${r.days.map((_, i) => `<button class="chip ${i === menuDay ? 'on' : ''}" data-day="${i}">День ${i + 1}</button>`).join('')}</div>` : ''}
       <div class="card">
         <div class="stats">
-          <div><b>${fmt(r.spent)} ₸</b><span>из ${fmt(budget)}</span></div>
-          <div><b style="color:${kOk ? 'var(--accent)' : 'var(--warn)'}">${fmt(r.kcal)}</b><span>ккал / ${fmt(t.kcal)}</span></div>
-          <div><b class="mP">${r.p}</b><span>белок / ${t.protein}</span></div>
-          <div><b>${r.f}/${r.c}</b><span>жиры/углев.</span></div>
+          <div><b>${fmt(d.spent)} ₸</b><span>из ${fmt(budget)}</span></div>
+          <div><b style="color:${kOk ? 'var(--accent)' : 'var(--warn)'}">${fmt(d.kcal)}</b><span>ккал / ${fmt(t.kcal)}</span></div>
+          <div><b class="mP">${d.p}</b><span>белок / ${t.protein}</span></div>
+          <div><b>${d.f}/${d.c}</b><span>жиры/углев.</span></div>
         </div>
-        ${!kOk || !pOk ? `<p class="note" style="color:var(--warn)">Бюджета не хватает, чтобы закрыть норму${!pOk ? ' по белку' : ''}. Попробуй увеличить сумму.</p>`
-          : budget - r.spent > 300 ? `<p class="note">Норма закрыта, остаётся ~${fmt(budget - r.spent)} ₸. Можно добавить протеин или творог из каталога.</p>` : ''}
+        ${!kOk || !pOk ? `<p class="note" style="color:var(--warn)">Бюджета не хватает, чтобы закрыть норму${!pOk ? ' по белку' : ''}. Увеличь сумму или убери ограничения.</p>`
+          : budget - d.spent > 300 ? `<p class="note">Норма закрыта, остаётся ~${fmt(budget - d.spent)} ₸.</p>` : ''}
       </div>
-      <h2>Купить на день</h2>
-      ${r.list.map(x => `<div class="diary-item"><span>${esc(x.f.name)} · <b>${x.grams} г</b></span><span class="muted">~${fmt(x.cost)} ₸</span></div>`).join('')}
-      <p class="muted small">Цены примерные. Выгоднее покупать сразу на неделю: умножь граммы на 7.</p>`;
-  });
+      ${d.meals.map(m => `<div class="meal"><h3>${m.name}</h3>${m.items.map(x => `<div class="meal-item">${ava(x.f)}<span>${esc(x.f.name)}</span><b>${x.grams} г</b></div>`).join('')}</div>`).join('')}
+      <h2>Список покупок${r.days.length > 1 ? ` на ${r.days.length} дн.` : ''}</h2>
+      <div class="card shop">${r.shopping.map(x => `<div class="meal-item">${ava(x.f)}<span>${esc(x.f.name)}<small>${fmt(x.grams)} г · ${x.packs} уп.</small></span><b>~${fmt(x.cost)} ₸</b></div>`).join('')}
+        <div class="shop-total"><span>Итого</span><b>~${fmt(r.total)} ₸</b></div></div>
+      <p class="muted small">Крупы и макароны — вес в сухом виде. Цены примерные. Итог считается по целым упаковкам, поэтому может быть выше дневного бюджета × дни — остатки пойдут на следующие дни.${allergies.size ? ' Учтены аллергии: ' + [...allergies].map(a => window.ALLERGENS[a].toLowerCase()).join(', ') + '.' : ''}</p>`;
+  }
+  $('#budgetOut').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { menuDay = +b.dataset.day; renderMenu(); } });
 
-  // --- профиль ---
+  // ================= ПРОФИЛЬ И АККАУНТ =================
   function fillProfileForm() {
     const f = $('#profileForm'); if (!profile) return;
     ['sex', 'age', 'height', 'weight', 'goal', 'activity', 'gym'].forEach(k => { if (profile[k] != null && f.elements[k]) f.elements[k].value = profile[k]; });
@@ -308,7 +553,7 @@
     profile = { sex: f.sex.value, age: +f.age.value, height: +f.height.value, weight: +f.weight.value, goal: f.goal.value, activity: f.activity.value, gym: f.gym.value };
     store.set('profile', profile);
     if (profile.gym) $('#planGym').value = profile.gym;
-    const pg = { mass: 'mass', cut: 'cut', keep: 'tone' }[profile.goal]; $('#planGoal').value = pg;
+    $('#planGoal').value = { mass: 'mass', cut: 'cut', keep: 'tone' }[profile.goal];
     renderProfileOut(); renderGymList(); toast('Профиль сохранён');
   });
   function renderProfileOut() {
@@ -328,6 +573,34 @@
         <p class="muted small" style="margin-bottom:0">Обмен веществ в покое ≈ ${fmt(t.bmr)} ккал (формула Миффлина — Сан-Жеора). Это ориентир, а не медицинская рекомендация.</p>
       </div>`;
   }
+  const initials = n => (n || 'S').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  function renderAccount() {
+    const u = Auth.user();
+    $('#meBtn').innerHTML = u?.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span>${u ? esc(initials(u.name)) : '<svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>'}</span>`;
+    $('#accountCard').innerHTML = u ? `
+      <div class="card acc">
+        ${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="acc-ini">${esc(initials(u.name))}</span>`}
+        <div><b>${esc(u.name)}</b><span class="muted small">${esc(u.email || '')}</span></div>
+        <button class="ghost small" id="logoutBtn">Выйти</button>
+      </div>` : `
+      <div class="card acc">
+        <span class="acc-ini">?</span>
+        <div><b>Гость</b><span class="muted small">Войди, чтобы профиль был привязан к аккаунту Google</span></div>
+        <button class="ghost small" id="loginBtn">Войти</button>
+      </div>`;
+    $('#logoutBtn')?.addEventListener('click', () => { Auth.signOut(); showAuth(); });
+    $('#loginBtn')?.addEventListener('click', showAuth);
+  }
+
+  // --- экран входа ---
+  async function showAuth() {
+    $('#auth').hidden = false;
+    const ok = Auth.enabled() && await Auth.renderButton($('#gBtn'));
+    $('#gFallback').hidden = ok;
+  }
+  $('#gFallback').addEventListener('click', () => toast('Вход через Google включится, когда будет добавлен ключ Google (Client ID). Пока можно без входа.'));
+  $('#guestBtn').addEventListener('click', () => { Auth.guest(); $('#auth').hidden = true; renderAccount(); });
+  Auth.onChange(u => { if (u) { $('#auth').hidden = true; toast('Привет, ' + u.name.split(' ')[0] + '!'); } renderAccount(); });
 
   // --- PWA ---
   let deferred = null;
@@ -339,10 +612,11 @@
 
   // --- старт ---
   const po = store.get('planOpts', null);
-  if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; }
-  fillGymSelects(); fillProfileForm(); renderProfileOut();
-  renderFilters(); renderFoodCats(); renderFoods();
+  if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
+  fillGymSelects(); fillProfileForm(); renderProfileOut(); renderAccount();
+  renderFilters(); renderFoodCats(); renderFoods(); renderMenuForm();
   let startTab = 'map'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'map'; } catch {}
   showTab(startTab);
   renderGymList();
+  if (!Auth.user() && !Auth.isGuest()) showAuth();
 })();
