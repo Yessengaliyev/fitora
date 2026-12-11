@@ -195,6 +195,7 @@
   // ================= ГЛАВНАЯ =================
   const SVG = (d, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true">${d}</svg>`;
   const IC = {
+    play: '<path d="M8 5v14l11-7z"/>',
     pin: '<path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     spark: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
     cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -234,11 +235,13 @@
     const g = gymById(profile?.gym);
     let hero;
     if (g) {
-      const d = buildFor(g, po)[0];
+      const plan = buildFor(g, po), wk = Log.week();
+      const d = plan[wk.done % plan.length];
       hero = `<small>Твой зал</small><h2>${esc(g.name)}</h2>
         <p>${esc(Workout.PROGRAMS[po.program]?.name || 'Программа')} · ${po.days} дн. в неделю · ${esc(Workout.GOALS[po.goal]?.name || '')}</p>
         ${d ? `<div class="hero-ex">${d.items.slice(0, 4).map(x => `<span>${esc(x.name)}</span>`).join('')}</div>` : ''}
-        <button class="btn-w" data-go="train">Открыть план ${SVG(IC.arrow)}</button>`;
+        <div class="hero-btns">${Log.active() ? `<button class="btn-w" data-log="resume">Продолжить тренировку ${SVG(IC.arrow)}</button>`
+          : d ? `<button class="btn-w" data-hstart="${plan.indexOf(d)}">Начать: день ${d.day} ${SVG(IC.arrow)}</button>` : ''}<button class="btn-w ghosty" data-go="train">План</button></div>`;
     } else {
       hero = `<small>Начни здесь</small><h2>Найди свой зал</h2>
         <p>${GYMS.length} качалки Актобе с ценами, контактами и тренажёрами. Выбери свой — и план подстроится под него.</p>
@@ -272,6 +275,7 @@
           <button class="ai-cta" data-go="ai"><span class="bot-ava">${SVG(IC.spark)}</span><div><b>Спроси ИИ-тренера</b><span>Программа, питание, техника, восстановление</span></div>${SVG(IC.arrow, 'arr')}</button>
         </div>
       </div>
+      ${Log.homeCard()}
       <div class="sec-h"><h2>Популярные залы</h2><button class="link" data-go="map">Все ${GYMS.length} →</button></div>
       <div class="hscroll stagger">${GYMS.slice(0, 8).map(gymCard).join('')}</div>`;
     countUp($('#homeWrap'));
@@ -287,7 +291,11 @@
       requestAnimationFrame(step);
     });
   }
+  $('#homeWrap').addEventListener('submit', e => { Log.onHomeSubmit(e); });
   $('#homeWrap').addEventListener('click', e => {
+    if (Log.onHomeClick(e)) return;
+    const hs = e.target.closest('[data-hstart]');
+    if (hs) { const g = gymById(profile?.gym), po = store.get('planOpts', null) || { goal: 'mass', days: 3, level: 'beginner', program: 'auto' }; Log.start(buildFor(g, po)[+hs.dataset.hstart], { rest: Workout.GOALS[po.goal].rest }); return; }
     const c = e.target.closest('[data-gym]'); if (c) { openGym(c.dataset.gym); return; }
     const b = e.target.closest('[data-go]'); if (!b) return;
     showTab(b.dataset.go);
@@ -422,6 +430,7 @@
     const days = plan.map(d => `
       <div class="day">
         <div class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр.</span></div>
+        <button class="primary small start-btn" data-start="${d.day - 1}">${SVG(IC.play)} Начать тренировку</button>
         ${d.items.map(x => `
           <div class="ex">
             <b>${esc(x.name)}</b><span class="sr">${x.sets}×${x.reps}</span>
@@ -439,12 +448,18 @@
     const o = { goal: $('#planGoal').value, days: +$('#planDays').value, level: $('#planLevel').value, program: $('#planProgram').value };
     store.set('planOpts', o);
     const plan = buildFor(g, o);
+    lastPlan = { plan, rest: Workout.GOALS[o.goal].rest };
     $('#planOut').innerHTML = planHtml(plan, g, o) +
       `<button class="ghost wide" id="planAsk">Спросить ИИ-тренера про этот план</button>
        <p class="muted small">Разминка 5–10 минут перед каждой тренировкой. Вес подбирай так, чтобы последние 1–2 повторения давались тяжело, но с правильной техникой. Боль в суставах — повод остановиться.</p>`;
     $('#planAsk').onclick = () => { showTab('ai'); sendChat('Фулбоди или сплит? Что мне лучше подходит'); };
   }
   ['#planGym', '#planGoal', '#planDays', '#planLevel', '#planProgram'].forEach(s => $(s).addEventListener('change', renderPlan));
+  let lastPlan = null;
+  $('#planOut').addEventListener('click', e => {
+    const b = e.target.closest('[data-start]'); if (!b || !lastPlan) return;
+    Log.start(lastPlan.plan[+b.dataset.start], { rest: lastPlan.rest });
+  });
 
   // ================= ИИ-ТРЕНЕР =================
   let chat = store.get('chat', []);
@@ -860,6 +875,9 @@
   const po = store.get('planOpts', null);
   if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
   if (Coach.canSee()) $('#camNote').hidden = true;
+  Log.init({ store, esc, fmt, today, toast, getProfile: () => profile,
+    saveWeight: kg => { if (profile) { profile.weight = kg; store.set('profile', profile); fillProfileForm(); renderProfileOut(); } },
+    onChange: () => { if ($('#tab-home').classList.contains('active')) renderHome(); } });
   fillGymSelects(); fillProfileForm(); renderProfileOut(); renderAccount();
   renderFilters(); renderFoodCats(); renderFoods(); renderMenuForm();
   I18n.init();
