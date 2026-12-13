@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Для залов — Fitora</title>
+  <meta name="description" content="Бесплатный пробный месяц с Fitora для тренажёрных залов Актобе.">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Fitora</a>
+  <h1>Для тренажёрных залов Актобе</h1>
+  <p class="lead">Fitora — бесплатный сайт, где люди выбирают зал и получают план тренировок под его оборудование. Предлагаем залам бесплатный пробный месяц.</p>
+  <p><a class="cta" data-contact href="#contact">Связаться</a></p>
+
+  <h2>Что получает зал</h2>
+  <div class="cards">
+    <section><h3>Точная карточка</h3><p>Цены, график, контакты и список тренажёров — с ваших слов, а не из справочника.</p></section>
+    <section><h3>План под ваш зал</h3><p>Упражнения подбираются под тренажёры, которые у вас есть. Новичку понятно, с чего начать.</p></section>
+    <section><h3>Плакат с QR-кодом</h3><p>Клиент сканирует код, открывает Fitora в браузере и выбирает ваш зал. Скачивать ничего не нужно.</p></section>
+  </div>
+
+  <h2>Что нужно от зала</h2>
+  <ol>
+    <li>Проверить карточку: цены, график, телефон, тренажёры.</li>
+    <li>Повесить плакат с QR-кодом на стойке или в зале.</li>
+    <li>Через месяц рассказать, что было полезно, а что нет.</li>
+  </ol>
+
+  <h2>Условия</h2>
+  <ul>
+    <li>Пробный месяц бесплатный, ничего подключать не нужно.</li>
+    <li>После него решаем вместе, продолжать ли. Автоматических списаний нет.</li>
+    <li>Проект новый, поэтому число новых клиентов мы не обещаем.</li>
+  </ul>
+
+  <h2 id="contact">Связаться</h2>
+  <p id="contactText">Напишите название зала и что нужно исправить в карточке. Сообщение на GitHub видно всем, поэтому не указывайте в нём личные данные. Нужен аккаунт GitHub.</p>
+  <p><a class="cta" data-contact data-direct href="https://github.com/Yessengaliyev/fitora/issues/new">Написать на GitHub</a></p>
+  <p><a href="poster.html">Открыть плакат с QR-кодом для печати</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+  // Если в config.js указан рабочий WhatsApp, кнопки ведут туда; иначе — на GitHub
+  const n = String((window.SHYMYR_CONFIG || {}).reportWhatsApp || '').replace(/\D/g, '');
+  const direct = document.querySelector('[data-direct]');
+  if (n) {
+    const url = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Здравствуйте! Пишу по поводу сотрудничества с Fitora. Наш зал: ');
+    document.querySelectorAll('[data-contact]').forEach(a => { a.href = url; });
+    direct.textContent = 'Написать в WhatsApp';
+    document.getElementById('contactText').textContent = 'Напишите название зала и что нужно исправить в карточке.';
+  } else direct.href += '?title=' + encodeURIComponent('Сотрудничество: название зала');
+</script>
+</body>
+</html>
