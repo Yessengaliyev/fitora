@@ -90,14 +90,19 @@
   function render() {
     const e = A.esc, box = $('#gBox'); if (!box) return;
     const ql = q.toLowerCase(), shown = list.filter(p => !ql || (p.name + ' ' + p.address).toLowerCase().includes(ql));
-    const mine = A.getProfile()?.gym;
+    const mine = A.getProfile()?.gym, osm = source === 'osm';
+    // OSM — на нашу карту с номерами; Google — только список (так требуют правила Google)
+    A.cityPins(osm ? shown : null, cityOf(city));
+    // одинаковые названия в городе — это филиалы сети
+    const cnt = {}, br = {}; list.forEach(p => { cnt[p.name] = (cnt[p.name] || 0) + 1; });
+    const seen = {}; list.forEach(p => { if (cnt[p.name] > 1) br[p.id] = seen[p.name] = (seen[p.name] || 0) + 1; });
     box.innerHTML = `
       <div class="list-head"><span class="muted small">${list.length ? `${shown.length} ${zal(shown.length)} · ${e(city)}` : loading ? 'Загружаю залы…' : ''}</span>${source === 'osm' ? '<a class="gattr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' : '<span class="gattr">Google Maps</span>'}</div>
       ${err ? `<div class="empty">${e(err)}${err.startsWith('Не удалось') ? '<br><button class="link" data-gretry>Повторить</button>' : ''}</div>` : ''}
-      <div class="gym-list">${shown.map(p => `
+      <div class="gym-list">${shown.map((p, i) => `
         <button class="gym" data-pid="${e(p.id)}">
-          <span class="num g">${source === 'osm' ? '•' : 'G'}</span>
-          <span class="meta"><b>${e(p.name)}${mine === 'g:' + p.id ? '<span class="mine-badge">мой</span>' : ''}</b><span>${e(p.address)}</span></span>
+          <span class="num ${osm ? '' : 'g'}">${osm ? i + 1 : 'G'}</span>
+          <span class="meta"><b>${e(p.name)}${mine === 'g:' + p.id ? '<span class="mine-badge">мой</span>' : ''}</b><span>${br[p.id] ? `филиал ${br[p.id]}${p.address ? ' · ' : ''}` : ''}${e(p.address || (osm && !br[p.id] ? 'адрес уточняй в 2GIS' : ''))}</span>${osm && (p.hours || p.phone) ? `<span class="badges">${p.hours ? '<i>часы работы</i>' : ''}${p.phone ? '<i>телефон</i>' : ''}</span>` : ''}</span>
           <span class="rt go">›</span>
         </button>`).join('')}</div>
       ${!loading && !shown.length && list.length ? '<div class="empty">Ничего не найдено</div>' : ''}
@@ -169,7 +174,7 @@
     $('#citySel').innerHTML = CITIES.map(c => `<option value="${A.esc(c[0])}">${A.esc(c[0])}</option>`).join('');
     $('#citySel').addEventListener('change', ev => setCity(ev.target.value));
     $('#gBox').addEventListener('click', ev => {
-      const b = ev.target.closest('[data-pid]'); if (b) { open(b.dataset.pid); return; }
+      const b = ev.target.closest('[data-pid]'); if (b) { A.flyToCityPin(b.dataset.pid); open(b.dataset.pid); return; }
       if (ev.target.closest('[data-gmore]')) load(true);
       if (ev.target.closest('[data-gretry]')) load(!!list.length);
     });
@@ -194,6 +199,6 @@
     ensureNames();
   }
   // вызывается при открытии вкладки «Залы»
-  function onShow() { if (city !== HOME && !list.length && !loading) load(); }
+  function onShow() { if (city !== HOME && !list.length && !loading) load(); else if (city !== HOME) render(); }
   window.Places = { init, onShow, open, extra, cities: () => CITIES.map(c => c[0]), city: () => city, enabled };
 })();

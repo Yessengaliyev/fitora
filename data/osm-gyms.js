@@ -1,6 +1,18 @@
 // Залы других городов из OpenStreetMap (© участники OpenStreetMap, лицензия ODbL), выгрузка 16.12.2026.
-// Используются, пока не подключены данные Google Places. Актобе берётся из data/gyms.js.
+// Бассейны, танцы, йога, вело и магазины отфильтрованы, дубли объединены. Актобе берётся из data/gyms.js.
 window.OSM_GYMS = [
+{
+"id": "on6949309114",
+"city": "Актау",
+"name": "SC Melovoy",
+"address": "",
+"lat": 43.63828,
+"lon": 51.18744,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": "https://www.instagram.com/sc.melovoy/?hl=en"
+},
 {
 "id": "on5012656721",
 "city": "Актау",
@@ -26,16 +38,16 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on6949309114",
+"id": "on4214905292",
 "city": "Актау",
-"name": "SC Melovoy",
+"name": "Welness club PR",
 "address": "",
-"lat": 43.63828,
-"lon": 51.18744,
+"lat": 43.646116,
+"lon": 51.14703,
 "phone": "",
 "hours": "",
 "site": "",
-"ig": "https://www.instagram.com/sc.melovoy/?hl=en"
+"ig": ""
 },
 {
 "id": "on4323124292",
@@ -50,123 +62,27 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on4566259092",
+"id": "on4375790996",
 "city": "Алматы",
-"name": "Agent Orange KTM",
-"address": "Қаныш Сәтбаев көшесі 33/51",
-"lat": 43.236069,
-"lon": 76.90868,
-"phone": "+7 727 266 7512",
-"hours": "Mo-Fr 10:00-19:00; Sa 10:00-15:00; Su,PH off",
-"site": "https://motoshop.kz/",
-"ig": ""
-},
-{
-"id": "on11925929569",
-"city": "Алматы",
-"name": "Alafit",
-"address": "",
-"lat": 43.235374,
-"lon": 76.892651,
-"phone": "+7 777 466 0606",
-"hours": "Mo-Fr 07:00-21:15",
-"site": "",
-"ig": ""
-},
-{
-"id": "on13849992869",
-"city": "Алматы",
-"name": "All star’s",
-"address": "Улица 100 604в",
-"lat": 43.402017,
-"lon": 77.029746,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on14364504329",
-"city": "Алматы",
-"name": "Aurelia",
-"address": "Сейфуллина 51/5",
-"lat": 43.32896,
-"lon": 76.94055,
-"phone": "+7 705 559 6122",
-"hours": "Mo,We,Fr 07:30-11:00,17:00-21:00; Tu,Th 09:00-11:00,17:00-21:00; Sa 08:00-11:00; Su off",
-"site": "https://aurelia.fitness/ru",
-"ig": ""
-},
-{
-"id": "on13351146435",
-"city": "Алматы",
-"name": "BASTAU",
-"address": "Төле Би көшесі 273А/2",
-"lat": 43.249276,
-"lon": 76.868157,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on12888512055",
-"city": "Алматы",
-"name": "Big Ben",
-"address": "",
-"lat": 43.240421,
-"lon": 76.94483,
-"phone": "",
-"hours": "Mo-Fr 07:00-23:00; Sa 08:00-23:00; Su off",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4358663191",
-"city": "Алматы",
-"name": "Chintamani",
-"address": "",
-"lat": 43.255808,
-"lon": 76.951572,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on13767168911",
-"city": "Алматы",
-"name": "Cycling club",
-"address": "Сартай батыра улица 23",
-"lat": 43.415236,
-"lon": 77.024764,
-"phone": "",
-"hours": "",
-"site": "",
+"name": "Golden Eagle Almaty",
+"address": "Желтоқсан көшесі 62/1",
+"lat": 43.264858,
+"lon": 76.939118,
+"phone": "+77079007703",
+"hours": "Mo-Fr 07:00-22:00; Sa 11:00-15:00",
+"site": "https://gecf.kz/",
 "ig": ""
 },
 {
 "id": "on5688357123",
 "city": "Алматы",
-"name": "Fidelity Нурлы-Тау",
+"name": "Fidelity Nurly-Tay",
 "address": "Әл-Фараби даңғылы 7 корпус 5а",
 "lat": 43.230417,
 "lon": 76.947102,
 "phone": "",
 "hours": "Mo-Su 07:00-23:00",
 "site": "http://www.fidelity.kz",
-"ig": ""
-},
-{
-"id": "on4313783999",
-"city": "Алматы",
-"name": "Fitness Blitz",
-"address": "",
-"lat": 43.2303,
-"lon": 76.852664,
-"phone": "",
-"hours": "",
-"site": "",
 "ig": ""
 },
 {
@@ -206,66 +122,6 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on4375790996",
-"city": "Алматы",
-"name": "Golden Eagle Crossfit",
-"address": "Желтоқсан көшесі 62/1",
-"lat": 43.264858,
-"lon": 76.939118,
-"phone": "+77079007703",
-"hours": "Mo-Fr 07:00-22:00; Sa 11:00-15:00",
-"site": "https://gecf.kz/",
-"ig": ""
-},
-{
-"id": "ow377985890",
-"city": "Алматы",
-"name": "Invictus",
-"address": "",
-"lat": 43.213418,
-"lon": 76.931765,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on5235750571",
-"city": "Алматы",
-"name": "Invictus Fitness",
-"address": "",
-"lat": 43.234984,
-"lon": 76.955615,
-"phone": "",
-"hours": "Mo-Fr 07:00-00:00; Sa-Su 09:00-22:00",
-"site": "",
-"ig": ""
-},
-{
-"id": "on11273576121",
-"city": "Алматы",
-"name": "Invictus fitness & crossfit",
-"address": "Ермек Серкебаев даңғылы 286",
-"lat": 43.204941,
-"lon": 76.899366,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4357598493",
-"city": "Алматы",
-"name": "KRIDA",
-"address": "",
-"lat": 43.248148,
-"lon": 76.936534,
-"phone": "+7 701 971 71 91",
-"hours": "",
-"site": "https://krida.kz/",
-"ig": ""
-},
-{
 "id": "on12056858170",
 "city": "Алматы",
 "name": "Mega Gym",
@@ -290,18 +146,6 @@ window.OSM_GYMS = [
 "ig": "olympia_fitness.kz"
 },
 {
-"id": "on14253140856",
-"city": "Алматы",
-"name": "S89",
-"address": "",
-"lat": 43.210604,
-"lon": 76.898626,
-"phone": "",
-"hours": "",
-"site": "https://s89fitness.kz/",
-"ig": ""
-},
-{
 "id": "on6436853412",
 "city": "Алматы",
 "name": "Shefitness",
@@ -311,18 +155,6 @@ window.OSM_GYMS = [
 "phone": "+8 775 160 82 19",
 "hours": "",
 "site": "https://shefitness.kz/",
-"ig": ""
-},
-{
-"id": "ow236804875",
-"city": "Алматы",
-"name": "Sky gym",
-"address": "Зердели микрорайон 1/23",
-"lat": 43.278425,
-"lon": 76.818994,
-"phone": "",
-"hours": "Mo-Sa 07:00-20:00",
-"site": "",
 "ig": ""
 },
 {
@@ -338,74 +170,38 @@ window.OSM_GYMS = [
 "ig": "https://instagram.com/technofitalmaty"
 },
 {
-"id": "on14054078857",
+"id": "on11925929569",
 "city": "Алматы",
-"name": "Underground fit",
+"name": "Alafit",
 "address": "",
-"lat": 43.202688,
-"lon": 76.873306,
-"phone": "",
-"hours": "Mo-Su 07:00-01:00",
+"lat": 43.235374,
+"lon": 76.892651,
+"phone": "+7 777 466 0606",
+"hours": "Mo-Fr 07:00-21:15",
 "site": "",
 "ig": ""
 },
 {
-"id": "on13773056586",
+"id": "on4357598493",
 "city": "Алматы",
-"name": "Urban Gym",
+"name": "KRIDA",
 "address": "",
-"lat": 43.232482,
-"lon": 76.948684,
-"phone": "",
+"lat": 43.248148,
+"lon": 76.936534,
+"phone": "+7 701 971 71 91",
 "hours": "",
-"site": "",
+"site": "https://krida.kz/",
 "ig": ""
 },
 {
-"id": "on13779812555",
+"id": "ow236804875",
 "city": "Алматы",
-"name": "Urban Gym",
-"address": "",
-"lat": 43.232482,
-"lon": 76.948683,
+"name": "Sky gym",
+"address": "Зердели микрорайон 1/23",
+"lat": 43.278425,
+"lon": 76.818994,
 "phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4513771049",
-"city": "Алматы",
-"name": "Vibes Dance & Fitness",
-"address": "Әл-Фараби даңғылы 21/8",
-"lat": 43.228553,
-"lon": 76.94351,
-"phone": "+77273118623",
-"hours": "Mo-Su 09:00-22:00",
-"site": "",
-"ig": ""
-},
-{
-"id": "on13827531584",
-"city": "Алматы",
-"name": "YA.",
-"address": "",
-"lat": 43.23964,
-"lon": 76.957757,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4481348993",
-"city": "Алматы",
-"name": "Банзай форс",
-"address": "",
-"lat": 43.237488,
-"lon": 76.884272,
-"phone": "",
-"hours": "",
+"hours": "Mo-Sa 07:00-20:00",
 "site": "",
 "ig": ""
 },
@@ -417,6 +213,78 @@ window.OSM_GYMS = [
 "lat": 43.263019,
 "lon": 76.948624,
 "phone": "+7 727 271 41 01",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on13849992869",
+"city": "Алматы",
+"name": "All star’s",
+"address": "Улица 100 604в",
+"lat": 43.402017,
+"lon": 77.029746,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "ow51348143",
+"city": "Алматы",
+"name": "ARGO",
+"address": "Әл-Фараби даңғылы 71/18",
+"lat": 43.222075,
+"lon": 76.91924,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on13351146435",
+"city": "Алматы",
+"name": "BASTAU",
+"address": "Төле Би көшесі 273А/2",
+"lat": 43.249276,
+"lon": 76.868157,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on12888512055",
+"city": "Алматы",
+"name": "Big Ben",
+"address": "",
+"lat": 43.240421,
+"lon": 76.94483,
+"phone": "",
+"hours": "Mo-Fr 07:00-23:00; Sa 08:00-23:00; Su off",
+"site": "",
+"ig": ""
+},
+{
+"id": "on5235750571",
+"city": "Алматы",
+"name": "Invictus Fitness",
+"address": "",
+"lat": 43.234984,
+"lon": 76.955615,
+"phone": "",
+"hours": "Mo-Fr 07:00-00:00; Sa-Su 09:00-22:00",
+"site": "",
+"ig": ""
+},
+{
+"id": "on11273576121",
+"city": "Алматы",
+"name": "Invictus fitness & crossfit",
+"address": "Ермек Серкебаев даңғылы 286",
+"lat": 43.204941,
+"lon": 76.899366,
+"phone": "",
 "hours": "",
 "site": "",
 "ig": ""
@@ -446,6 +314,66 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
+"id": "on4358663191",
+"city": "Алматы",
+"name": "Chintamani",
+"address": "",
+"lat": 43.255808,
+"lon": 76.951572,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on4313783999",
+"city": "Алматы",
+"name": "Fitness Blitz",
+"address": "",
+"lat": 43.2303,
+"lon": 76.852664,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "ow377985890",
+"city": "Алматы",
+"name": "Invictus",
+"address": "",
+"lat": 43.213418,
+"lon": 76.931765,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on13773056586",
+"city": "Алматы",
+"name": "Urban Gym",
+"address": "",
+"lat": 43.232482,
+"lon": 76.948684,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on4481348993",
+"city": "Алматы",
+"name": "Банзай форс",
+"address": "",
+"lat": 43.237488,
+"lon": 76.884272,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
 "id": "ow1094775123",
 "city": "Алматы",
 "name": "Нур",
@@ -470,30 +398,6 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "ow51275837",
-"city": "Алматы",
-"name": "Центральный Плавательный Бассейн",
-"address": "Абай даңғылы 48",
-"lat": 43.23983,
-"lon": 76.922132,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4929481922",
-"city": "Астана",
-"name": "ABC, Спортивный клуб",
-"address": "",
-"lat": 51.191379,
-"lon": 71.37358,
-"phone": "+7 775 766 69 04",
-"hours": "Mo-Su 10:00-22:00",
-"site": "http://Instagram.com/sport_club_legion",
-"ig": ""
-},
-{
 "id": "on3711483438",
 "city": "Астана",
 "name": "FITWorx Фитнес-Клуб",
@@ -503,18 +407,6 @@ window.OSM_GYMS = [
 "phone": "+7 7172 41 78 31, +7 707 777 13 27",
 "hours": "Mo-Sa 07:00-23:00; Su 10:00-22:00",
 "site": "https://fitworx.kz/",
-"ig": ""
-},
-{
-"id": "on10242167716",
-"city": "Астана",
-"name": "Fitnation",
-"address": "",
-"lat": 51.153601,
-"lon": 71.417979,
-"phone": "",
-"hours": "",
-"site": "",
 "ig": ""
 },
 {
@@ -530,12 +422,84 @@ window.OSM_GYMS = [
 "ig": "invictusgo"
 },
 {
+"id": "on4929481922",
+"city": "Астана",
+"name": "Legion",
+"address": "",
+"lat": 51.191379,
+"lon": 71.37358,
+"phone": "+7 775 766 69 04",
+"hours": "Mo-Su 10:00-22:00",
+"site": "http://Instagram.com/sport_club_legion",
+"ig": ""
+},
+{
+"id": "on11345949807",
+"city": "Астана",
+"name": "UrbanFit",
+"address": "",
+"lat": 51.173267,
+"lon": 71.385534,
+"phone": "+7 701 180 0980",
+"hours": "Mo-Fr 07:00-00:00, Sa-Su 09:00-22:00",
+"site": "https://urbanfit.kz",
+"ig": "https://instagram.com/urbanfit_kz"
+},
+{
+"id": "on5776315441",
+"city": "Астана",
+"name": "Life fitness",
+"address": "улица Туркестан 8",
+"lat": 51.119977,
+"lon": 71.429598,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "ow608123345",
+"city": "Астана",
+"name": "World Class",
+"address": "Орынбор көшесі 14а",
+"lat": 51.108722,
+"lon": 71.423095,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on4955087261",
+"city": "Астана",
+"name": "Фитнес-клуб Winox",
+"address": "",
+"lat": 51.141505,
+"lon": 71.464321,
+"phone": "",
+"hours": "",
+"site": "https://winox.kz/",
+"ig": ""
+},
+{
+"id": "on10242167716",
+"city": "Астана",
+"name": "Fitnation",
+"address": "",
+"lat": 51.153601,
+"lon": 71.417979,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
 "id": "ow1424562152",
 "city": "Астана",
 "name": "Invictus Go",
 "address": "",
-"lat": 51.098511,
-"lon": 71.43572,
+"lat": 51.098526,
+"lon": 71.435736,
 "phone": "",
 "hours": "",
 "site": "",
@@ -554,24 +518,12 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on11345949807",
+"id": "on5196081336",
 "city": "Астана",
-"name": "UrbanFit",
+"name": "Sport Time",
 "address": "",
-"lat": 51.173267,
-"lon": 71.385534,
-"phone": "+7 701 180 0980",
-"hours": "Mo-Fr 07:00-00:00, Sa-Su 09:00-22:00",
-"site": "https://urbanfit.kz",
-"ig": "https://instagram.com/urbanfit_kz"
-},
-{
-"id": "ow608123345",
-"city": "Астана",
-"name": "World Class",
-"address": "Орынбор көшесі 14а",
-"lat": 51.108722,
-"lon": 71.423095,
+"lat": 51.14116,
+"lon": 71.47435,
 "phone": "",
 "hours": "",
 "site": "",
@@ -602,48 +554,12 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on5196081336",
-"city": "Астана",
-"name": "Спорт Тайм",
-"address": "",
-"lat": 51.14116,
-"lon": 71.47435,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4955087261",
-"city": "Астана",
-"name": "Фитнес-клуб Winox",
-"address": "",
-"lat": 51.141505,
-"lon": 71.464321,
-"phone": "",
-"hours": "",
-"site": "https://winox.kz/",
-"ig": ""
-},
-{
-"id": "on4594452990",
-"city": "Астана",
-"name": "йога-центр \"натарадж\"",
-"address": "",
-"lat": 51.130381,
-"lon": 71.425801,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "on4327006392",
+"id": "ow124996381",
 "city": "Атырау",
-"name": "Atyrau aquatic team",
-"address": "",
-"lat": 47.090984,
-"lon": 51.895135,
+"name": "Физкультурно-оздоровительный комплекс Атырау",
+"address": "улица Кайыргали Смагулова 5",
+"lat": 47.110214,
+"lon": 51.919466,
 "phone": "",
 "hours": "",
 "site": "",
@@ -686,14 +602,14 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "ow124996381",
-"city": "Атырау",
-"name": "Физкультурно-оздоровительный комплекс Атырау",
-"address": "улица Кайыргали Смагулова 5",
-"lat": 47.110214,
-"lon": 51.919466,
-"phone": "",
-"hours": "",
+"id": "on6403596486",
+"city": "Караганда",
+"name": "СИАМ",
+"address": "",
+"lat": 49.77471,
+"lon": 73.14877,
+"phone": "+7212506605",
+"hours": "Mo-Su 07:00-00:00",
 "site": "",
 "ig": ""
 },
@@ -734,21 +650,9 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on6403596486",
-"city": "Караганда",
-"name": "СИАМ",
-"address": "",
-"lat": 49.77471,
-"lon": 73.14877,
-"phone": "+7212506605",
-"hours": "Mo-Su 07:00-00:00",
-"site": "",
-"ig": ""
-},
-{
 "id": "ow1033772370",
 "city": "Караганда",
-"name": "ФОК",
+"name": "Фитнес-зал",
 "address": "",
 "lat": 49.624124,
 "lon": 72.865717,
@@ -770,18 +674,6 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on4663200170",
-"city": "Кокшетау",
-"name": "ЛОК Бодрость",
-"address": "",
-"lat": 53.290822,
-"lon": 69.387569,
-"phone": "",
-"hours": "",
-"site": "",
-"ig": ""
-},
-{
 "id": "on6167875586",
 "city": "Кокшетау",
 "name": "Тонус",
@@ -794,9 +686,21 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
+"id": "on4663200170",
+"city": "Кокшетау",
+"name": "ЛОК Бодрость",
+"address": "",
+"lat": 53.290822,
+"lon": 69.387569,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
 "id": "on4849201721",
 "city": "Кокшетау",
-"name": "Фитнес-клуб",
+"name": "Фитнес-зал",
 "address": "",
 "lat": 53.285987,
 "lon": 69.370014,
@@ -854,6 +758,18 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
+"id": "on4574938001",
+"city": "Павлодар",
+"name": "Атилла",
+"address": "",
+"lat": 52.280953,
+"lon": 76.951347,
+"phone": "+77812782702",
+"hours": "",
+"site": "https://vk.com/atillapvl",
+"ig": ""
+},
+{
 "id": "on7798604656",
 "city": "Павлодар",
 "name": "Energy Life",
@@ -870,23 +786,11 @@ window.OSM_GYMS = [
 "city": "Павлодар",
 "name": "Trinity fitness",
 "address": "",
-"lat": 52.28448,
-"lon": 76.950268,
+"lat": 52.284711,
+"lon": 76.950244,
 "phone": "",
 "hours": "Mo-Fr 08:00-22:30; Sa-Su 09:15-22:00",
 "site": "",
-"ig": ""
-},
-{
-"id": "on4574938001",
-"city": "Павлодар",
-"name": "Атилла",
-"address": "",
-"lat": 52.280953,
-"lon": 76.951347,
-"phone": "+77812782702",
-"hours": "",
-"site": "https://vk.com/atillapvl",
 "ig": ""
 },
 {
@@ -902,15 +806,15 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on5946083603",
+"id": "ow165249113",
 "city": "Петропавловск",
-"name": "Wellness & Spa Club Skinny",
-"address": "улица Казахстанской правды 73",
-"lat": 54.87046,
-"lon": 69.130836,
-"phone": "+7 777 417 0779",
+"name": "Скиф",
+"address": "Парковая көшесі 118",
+"lat": 54.862577,
+"lon": 69.132611,
+"phone": "+7 7152 46 88 07",
 "hours": "",
-"site": "",
+"site": "https://www.hotelskif.kz/",
 "ig": ""
 },
 {
@@ -923,18 +827,6 @@ window.OSM_GYMS = [
 "phone": "",
 "hours": "",
 "site": "",
-"ig": ""
-},
-{
-"id": "ow165249113",
-"city": "Петропавловск",
-"name": "Скиф",
-"address": "Парковая көшесі 118",
-"lat": 54.862577,
-"lon": 69.132611,
-"phone": "+7 7152 46 88 07",
-"hours": "",
-"site": "https://www.hotelskif.kz/",
 "ig": ""
 },
 {
@@ -964,13 +856,25 @@ window.OSM_GYMS = [
 {
 "id": "on9454098283",
 "city": "Талдыкорган",
-"name": "Fitness",
+"name": "Фитнес-зал",
 "address": "",
 "lat": 44.999433,
 "lon": 78.33864,
 "phone": "",
 "hours": "",
 "site": "",
+"ig": ""
+},
+{
+"id": "on3353911618",
+"city": "Уральск",
+"name": "Фитнесстар",
+"address": "",
+"lat": 51.256592,
+"lon": 51.447767,
+"phone": "8 (7112) 54-85-58,",
+"hours": "Mo-Su 09:00-22:00",
+"site": "http://fitnesstar.kz/",
 "ig": ""
 },
 {
@@ -982,6 +886,54 @@ window.OSM_GYMS = [
 "lon": 51.297615,
 "phone": "+7‒775‒375‒00‒44",
 "hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "ow223648930",
+"city": "Уральск",
+"name": "Дао спорт",
+"address": "улица Н. Савичева 26",
+"lat": 51.19634,
+"lon": 51.374477,
+"phone": "",
+"hours": "Mo-Su 09:00-22:00",
+"site": "",
+"ig": ""
+},
+{
+"id": "on11816815439",
+"city": "Уральск",
+"name": "BM Fitness",
+"address": "улица Шарабасова 17/1",
+"lat": 51.186582,
+"lon": 51.317338,
+"phone": "",
+"hours": "",
+"site": "",
+"ig": ""
+},
+{
+"id": "on4143248697",
+"city": "Уральск",
+"name": "Доберман",
+"address": "",
+"lat": 51.257311,
+"lon": 51.439881,
+"phone": "",
+"hours": "Mo-Su 09:00-22:00",
+"site": "",
+"ig": ""
+},
+{
+"id": "on2835833301",
+"city": "Уральск",
+"name": "фитнесстар",
+"address": "",
+"lat": 51.224484,
+"lon": 51.357462,
+"phone": "",
+"hours": "Mo-Su 09:00-22:00",
 "site": "",
 "ig": ""
 },
@@ -1010,14 +962,14 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on4143248697",
+"id": "on2835905501",
 "city": "Уральск",
-"name": "Доберман",
+"name": "Белое солнце",
 "address": "",
-"lat": 51.257311,
-"lon": 51.439881,
+"lat": 51.242641,
+"lon": 51.368087,
 "phone": "",
-"hours": "Mo-Su 09:00-22:00",
+"hours": "",
 "site": "",
 "ig": ""
 },
@@ -1046,26 +998,14 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
-"id": "on3353911618",
-"city": "Уральск",
-"name": "Фитнесстар",
+"id": "on3126598178",
+"city": "Усть-Каменогорск",
+"name": "Жемчужинка",
 "address": "",
-"lat": 51.256592,
-"lon": 51.447767,
-"phone": "8 (7112) 54-85-58,",
-"hours": "Mo-Su 09:00-22:00",
-"site": "http://fitnesstar.kz/",
-"ig": ""
-},
-{
-"id": "on2835833301",
-"city": "Уральск",
-"name": "фитнесстар",
-"address": "",
-"lat": 51.224484,
-"lon": 51.357462,
-"phone": "",
-"hours": "Mo-Su 09:00-22:00",
+"lat": 49.969842,
+"lon": 82.594046,
+"phone": "+7(232)77-05-06",
+"hours": "",
 "site": "",
 "ig": ""
 },
@@ -1079,6 +1019,18 @@ window.OSM_GYMS = [
 "phone": "87252975977",
 "hours": "Mo-Sa 10:00-22:00",
 "site": "http://arenafitness.kz",
+"ig": ""
+},
+{
+"id": "on3937867622",
+"city": "Шымкент",
+"name": "Steffani-Beatris the Fitness Clab",
+"address": "проспект Республики 16",
+"lat": 42.314111,
+"lon": 69.578908,
+"phone": "",
+"hours": "09:00-22:00",
+"site": "",
 "ig": ""
 },
 {
@@ -1106,6 +1058,18 @@ window.OSM_GYMS = [
 "ig": ""
 },
 {
+"id": "ow42924516",
+"city": "Экибастуз",
+"name": "Жасыбай",
+"address": "Абая 55А",
+"lat": 51.724464,
+"lon": 75.319251,
+"phone": "757132",
+"hours": "Mo-Su 07:00-22:00",
+"site": "",
+"ig": ""
+},
+{
 "id": "on10781411435",
 "city": "Экибастуз",
 "name": "Ангел фитнес-центр",
@@ -1114,18 +1078,6 @@ window.OSM_GYMS = [
 "lon": 75.318361,
 "phone": "",
 "hours": "",
-"site": "",
-"ig": ""
-},
-{
-"id": "ow42924516",
-"city": "Экибастуз",
-"name": "Жасыбай",
-"address": "улица Абая 55А",
-"lat": 51.724464,
-"lon": 75.319251,
-"phone": "757132",
-"hours": "Mo-Su 07:00-22:00",
 "site": "",
 "ig": ""
 }

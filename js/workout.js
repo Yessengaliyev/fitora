@@ -70,6 +70,15 @@
     crunch:        { n: 'Скручивания', m: 'Пресс', req: [[]] },
     plank:         { n: 'Планка', m: 'Кор', req: [[]] },
     bag:           { n: 'Работа на груше, 3×2 мин', m: 'Выносливость', req: [['boxing_bag']] },
+    cable_crunch:  { n: 'Скручивания на блоке', m: 'Пресс', req: [['cable_crossover'], ['lat_pulldown']] },
+    leg_raise:     { n: 'Подъём ног лёжа', m: 'Пресс (низ)', req: [[]] },
+    // ягодицы
+    hip_thrust:    { n: 'Ягодичный мост со штангой', m: 'Ягодицы', req: [['barbell', 'bench'], ['smith', 'bench'], ['plate_loaded']] },
+    kickback:      { n: 'Отведение ноги назад на блоке', m: 'Ягодицы', req: [['cable_crossover']] },
+    abductor:      { n: 'Разведение ног в тренажёре', m: 'Ягодицы (средняя)', req: [['abductor'], ['machines']] },
+    step_up:       { n: 'Зашагивания на скамью с гантелями', m: 'Ноги, ягодицы', req: [['dumbbells', 'bench']] },
+    glute_bridge:  { n: 'Ягодичный мостик на полу', m: 'Ягодицы', req: [[]] },
+    rear_machine:  { n: 'Обратная бабочка', m: 'Задняя дельта', req: [['pec_deck']] },
   };
 
   // Слоты: порядок — от лучшего к запасному
@@ -87,7 +96,9 @@
     back2:     ['row_bb', 'row_tbar', 'row_cable', 'row_lever', 'row_db', 'row_machine', 'superman'],
     shoulders: ['ohp_bb', 'ohp_db', 'ohp_smith', 'ohp_machine', 'pike_push'],
     lateral:   ['lateral_db', 'lateral_cable'],
-    rear:      ['face_pull', 'rear_db'],
+    rear:      ['face_pull', 'rear_machine', 'rear_db'],
+    glutes:    ['hip_thrust', 'kickback', 'abductor', 'step_up', 'glute_bridge'],
+    core2:     ['cable_crunch', 'leg_raise', 'crunch', 'plank'],
     biceps:    ['curl_bb', 'curl_preacher', 'curl_db', 'curl_cable', 'hammer'],
     biceps2:   ['hammer', 'curl_db', 'curl_cable'],
     triceps:   ['pushdown', 'close_bench', 'french', 'dips', 'oh_ext_db', 'bench_dips'],
@@ -95,26 +106,27 @@
     finisher:  ['bag', 'plank'],
   };
 
+  // Шаблоны дня: слоты по важности. Сколько из них взять — зависит от длительности тренировки.
   const TEMPLATES = {
-    full_a:  { t: 'Всё тело А', s: ['legs', 'chest', 'back', 'shoulders', 'biceps', 'core'] },
-    full_b:  { t: 'Всё тело Б', s: ['hinge', 'chest2', 'back2', 'lateral', 'triceps', 'core'] },
-    full_c:  { t: 'Всё тело В', s: ['legs2', 'chest', 'back', 'rear', 'biceps2', 'core'] },
-    upper_a: { t: 'Верх тела А', s: ['chest', 'back', 'shoulders', 'back2', 'biceps', 'triceps'] },
-    upper_b: { t: 'Верх тела Б', s: ['chest2', 'back2', 'chest_iso', 'back', 'lateral', 'rear'] },
-    lower_a: { t: 'Низ тела А', s: ['legs', 'hinge', 'quad_iso', 'ham_iso', 'calves', 'core'] },
-    lower_b: { t: 'Низ тела Б', s: ['legs2', 'hinge', 'ham_iso', 'quad_iso', 'calves', 'core'] },
-    push:    { t: 'Жим: грудь, плечи, трицепс', s: ['chest', 'chest2', 'shoulders', 'lateral', 'chest_iso', 'triceps'] },
-    pull:    { t: 'Тяга: спина, бицепс', s: ['back', 'back2', 'hinge', 'rear', 'biceps', 'biceps2'] },
-    legs:    { t: 'Ноги и пресс', s: ['legs', 'legs2', 'ham_iso', 'quad_iso', 'calves', 'core'] },
+    full_a:  { t: 'Всё тело А', s: ['legs', 'chest', 'back', 'shoulders', 'hinge', 'biceps', 'triceps', 'lateral', 'core'] },
+    full_b:  { t: 'Всё тело Б', s: ['hinge', 'chest2', 'back2', 'lateral', 'legs2', 'triceps', 'rear', 'biceps2', 'core2'] },
+    full_c:  { t: 'Всё тело В', s: ['legs2', 'chest', 'back', 'rear', 'glutes', 'biceps2', 'triceps', 'lateral', 'core'] },
+    upper_a: { t: 'Верх тела А', s: ['chest', 'back', 'shoulders', 'back2', 'chest_iso', 'biceps', 'triceps', 'lateral', 'rear'] },
+    upper_b: { t: 'Верх тела Б', s: ['chest2', 'back2', 'chest_iso', 'back', 'lateral', 'rear', 'biceps2', 'triceps', 'core2'] },
+    lower_a: { t: 'Низ тела А', s: ['legs', 'hinge', 'quad_iso', 'ham_iso', 'glutes', 'calves', 'core', 'core2'] },
+    lower_b: { t: 'Низ тела Б', s: ['legs2', 'hinge', 'glutes', 'ham_iso', 'quad_iso', 'calves', 'core2', 'core'] },
+    push:    { t: 'Жим: грудь, плечи, трицепс', s: ['chest', 'shoulders', 'chest2', 'lateral', 'chest_iso', 'triceps', 'triceps', 'core'] },
+    pull:    { t: 'Тяга: спина, бицепс', s: ['back', 'back2', 'hinge', 'rear', 'biceps', 'biceps2', 'back2', 'core2'] },
+    legs:    { t: 'Ноги и пресс', s: ['legs', 'legs2', 'ham_iso', 'quad_iso', 'glutes', 'calves', 'core', 'core2'] },
     // классический сплит («бро-сплит»)
-    chest_tri: { t: 'Грудь и трицепс', s: ['chest', 'chest2', 'chest_iso', 'triceps', 'triceps', 'core'] },
-    back_bi:   { t: 'Спина и бицепс', s: ['back', 'back2', 'hinge', 'biceps', 'biceps2', 'rear'] },
-    legs_sh:   { t: 'Ноги и плечи', s: ['legs', 'hinge', 'legs2', 'shoulders', 'lateral', 'calves'] },
-    shoulders_arms: { t: 'Плечи и руки', s: ['shoulders', 'lateral', 'rear', 'biceps', 'triceps', 'biceps2'] },
-    chest_d:   { t: 'Грудь', s: ['chest', 'chest2', 'chest_iso', 'chest', 'core'] },
-    back_d:    { t: 'Спина', s: ['back', 'back2', 'hinge', 'back2', 'rear', 'core'] },
-    shoulders_d: { t: 'Плечи', s: ['shoulders', 'lateral', 'rear', 'shoulders', 'lateral', 'core'] },
-    arms_d:    { t: 'Руки', s: ['biceps', 'triceps', 'biceps2', 'triceps', 'biceps', 'core'] },
+    chest_tri: { t: 'Грудь и трицепс', s: ['chest', 'chest2', 'chest_iso', 'triceps', 'triceps', 'chest2', 'core', 'triceps'] },
+    back_bi:   { t: 'Спина и бицепс', s: ['back', 'back2', 'hinge', 'biceps', 'biceps2', 'rear', 'back2', 'biceps'] },
+    legs_sh:   { t: 'Ноги и плечи', s: ['legs', 'hinge', 'legs2', 'shoulders', 'lateral', 'glutes', 'calves', 'rear'] },
+    shoulders_arms: { t: 'Плечи и руки', s: ['shoulders', 'lateral', 'rear', 'biceps', 'triceps', 'biceps2', 'triceps', 'lateral'] },
+    chest_d:   { t: 'Грудь', s: ['chest', 'chest2', 'chest_iso', 'chest', 'chest_iso', 'chest2', 'core', 'core2'] },
+    back_d:    { t: 'Спина', s: ['back', 'back2', 'hinge', 'back2', 'back', 'rear', 'back2', 'core2'] },
+    shoulders_d: { t: 'Плечи', s: ['shoulders', 'lateral', 'rear', 'shoulders', 'lateral', 'rear', 'core', 'core2'] },
+    arms_d:    { t: 'Руки', s: ['biceps', 'triceps', 'biceps2', 'triceps', 'biceps', 'triceps', 'core2', 'core'] },
   };
 
   // auto — подбор по числу дней; остальные — программы, которые можно выбрать
@@ -154,27 +166,110 @@
 
   const CARDIO_ORDER = [['treadmill', 'Беговая дорожка'], ['elliptical', 'Эллипсоид'], ['bike', 'Велотренажёр'], ['spin', 'Сайкл'], ['rower', 'Гребной тренажёр'], ['airbike', 'Эйр-байк']];
 
-  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner', program = 'auto' }) {
-    const eq = new Set(eqList);
+  // ---------- пожелания клиента (свободный текст) ----------
+  const MUS = [
+    ['glutes', /ягодиц|ягодичн|попу|попа|попе/, 'ягодицы'],
+    ['legs', /ног|бедр|квадри|икр/, 'ноги'],
+    ['chest', /груд/, 'грудь'],
+    ['back', /спин|широчайш/, 'спина'],
+    ['arms', /рук|бицепс|трицепс/, 'руки'],
+    ['shoulders', /плеч|дельт/, 'плечи'],
+    ['core', /пресс|живот|кубик|талии|талия/, 'пресс'],
+  ];
+  const AVOID = {
+    knee: ['squat_bb', 'squat_smith', 'hack_lever', 'lunges_db', 'bulgarian', 'leg_ext', 'goblet', 'step_up', 'bw_squat'],
+    back: ['deadlift', 'rdl_bb', 'row_bb', 'row_tbar', 'squat_bb', 'ohp_bb', 'kb_swing', 'hyperext', 'superman', 'hanging_raise'],
+    shoulder: ['ohp_bb', 'ohp_db', 'ohp_smith', 'ohp_machine', 'pike_push', 'dips', 'bench_bb', 'incline_bb', 'lateral_db', 'lateral_cable'],
+  };
+  const NO_EX = [
+    [/станов/, ['deadlift'], 'становая тяга'], [/присед/, ['squat_bb', 'squat_smith', 'goblet', 'bw_squat', 'hack_lever'], 'приседания'],
+    [/выпад/, ['lunges_db', 'bulgarian'], 'выпады'], [/подтяг|турник/, ['pullups'], 'подтягивания'], [/брус/, ['dips'], 'брусья'],
+    [/отжим/, ['pushups', 'dips', 'bench_dips', 'pike_push'], 'отжимания'], [/груш|бокс/, ['bag'], 'груша'],
+  ];
+  const NO_EQ = [[/штанг/, 'barbell', 'штанга'], [/гантел/, 'dumbbells', 'гантели'], [/смит/, 'smith', 'Смит'], [/гир/, 'kettlebell', 'гири']];
+  function parseWish(text) {
+    const w = { focus: [], avoid: new Set(), noEq: [], noCardio: false, dur: 0, got: [] };
+    const t = String(text || '').toLowerCase().replace(/ё/g, 'е');
+    if (!t.trim()) return w;
+    for (const cl of t.split(/[,.;!\n]|\sи\s|\sа\s|\sно\s/)) {
+      if (!cl.trim()) continue;
+      const pain = /болит|болят|болью|боли(\s|$)|боль(\s|$)|болезн|травм|грыж|протруз|операц|беречь|берег/.test(cl);
+      const no = /(^|\s)без(\s|$)|не хочу|не люблю|не делаю|не могу|не надо|убери|нельзя/.test(cl);
+      if (pain || (no && /колен|поясниц|спин|плеч/.test(cl) && !NO_EX.some(([re]) => re.test(cl)))) {
+        if (/колен/.test(cl)) { AVOID.knee.forEach(x => w.avoid.add(x)); w.got.push('бережём колени'); }
+        if (/спин|поясниц|грыж|протруз/.test(cl)) { AVOID.back.forEach(x => w.avoid.add(x)); w.got.push('бережём спину'); }
+        if (/плеч/.test(cl)) { AVOID.shoulder.forEach(x => w.avoid.add(x)); w.got.push('бережём плечи'); }
+        continue;
+      }
+      if (no) {
+        for (const [re, ids, n] of NO_EX) if (re.test(cl)) { ids.forEach(x => w.avoid.add(x)); w.got.push('без: ' + n); }
+        for (const [re, k, n] of NO_EQ) if (re.test(cl)) { w.noEq.push(k); w.got.push('без: ' + n); }
+        if (/кардио|бег|дорожк/.test(cl)) { w.noCardio = true; w.got.push('без кардио'); }
+        continue;
+      }
+      for (const [k, re, n] of MUS) if (re.test(cl) && !w.focus.includes(k)) { w.focus.push(k); w.got.push('больше на ' + n); }
+    }
+    const m = t.match(/(\d{2,3})\s*мин/);
+    w.dur = m ? +m[1] : /полтора час/.test(t) ? 90 : /(^|\s)час(\s|$|а)/.test(t) ? 60 : 0;
+    if (w.dur) w.got.push(`тренировка ~${w.dur} мин`);
+    return w;
+  }
+  // куда добавлять упражнение на «отстающую» мышцу
+  const FOCUS = {
+    glutes: { add: ['glutes'], rel: ['legs', 'legs2', 'hinge', 'glutes'] },
+    legs: { add: ['legs2', 'quad_iso'], rel: ['legs', 'legs2', 'hinge'] },
+    chest: { add: ['chest_iso', 'chest2'], rel: ['chest', 'chest2'] },
+    back: { add: ['back2', 'back'], rel: ['back', 'back2'] },
+    arms: { add: ['biceps2', 'triceps'], rel: ['biceps', 'triceps', 'biceps2'] },
+    shoulders: { add: ['lateral', 'rear'], rel: ['shoulders', 'lateral'] },
+    core: { add: ['core2'], rel: null },
+  };
+
+  // dur — длительность тренировки, мин (45 / 60 / 90); wish — пожелания текстом
+  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner', program = 'auto', dur = 60, wish = '' }) {
+    const W = parseWish(wish);
+    const eq = new Set(eqList.filter(x => !W.noEq.includes(x)));
     const g = GOALS[goal] || GOALS.mass;
     const split = (PROGRAMS[program] || PROGRAMS.auto).d[days] || SPLITS[3];
     let sets = g.sets;
     if (level === 'beginner') sets = Math.max(2, sets - 1);
-    const perDay = level === 'beginner' ? 5 : 6;
+    const minutes = W.dur || dur;
+    // минут на подход вместе с отдыхом; 5 минут — разминка
+    const perSet = { mass: 2, strength: 2.8, cut: 1.5, tone: 1.7 }[goal] || 2;
+    const cardioMin = g.cardio && !W.noCardio ? g.cardio : 0;
+    const perEx = sets * perSet + 1;
+    const perDay = Math.max(4, Math.min(level === 'beginner' ? 6 : 9, Math.round((minutes - 5 - cardioMin) / perEx)));
     const cardio = CARDIO_ORDER.find(([k]) => eq.has(k));
+    const ok = id => available(id, eq) && !W.avoid.has(id);
+    const week = {}; // сколько раз упражнение уже было на этой неделе — чтобы дни не повторялись
 
-    return split.map((tk, i) => {
+    // в какие дни добавлять упражнения на «отстающие» мышцы
+    const focusDays = W.focus.map(f => {
+      const F = FOCUS[f], hit = split.map(tk => !F.rel || TEMPLATES[tk].s.some(x => F.rel.includes(x)) || tk.startsWith('full'));
+      return { f, days: hit.some(Boolean) ? hit : split.map(() => true) };
+    });
+
+    const plan = split.map((tk, i) => {
       const tpl = TEMPLATES[tk];
-      const used = new Set();
-      const items = [];
-      for (const slot of tpl.s) {
-        if (items.length >= perDay) break;
+      let slots = tpl.s.slice();
+      let extraN = 0;
+      for (const fd of focusDays) if (fd.days[i] && extraN < Math.max(1, perDay - 4)) { // базовые упражнения дня не вытесняем
+        const add = FOCUS[fd.f].add[(i + extraN) % FOCUS[fd.f].add.length];
+        slots.splice(Math.min(2, slots.length), 0, add); extraN++;
+      }
+      slots = slots.slice(0, perDay); // упражнения на «отстающие» мышцы вытесняют менее важные, время не растёт
+      // пресс — в конец
+      slots = slots.filter(x => !x.startsWith('core')).concat(slots.filter(x => x.startsWith('core')));
+      const used = new Set(), items = [];
+      for (const slot of slots) {
         const options = SLOT[slot];
-        const pick = options.find(id => !used.has(id) && available(id, eq));
-        if (!pick) continue;
-        used.add(pick);
+        // из трёх лучших доступных вариантов берём тот, что реже был на неделе
+        const cand = options.filter(id => !used.has(id) && ok(id)).slice(0, 3);
+        if (!cand.length) continue;
+        const pick = cand.reduce((a, b) => ((week[b] || 0) < (week[a] || 0) ? b : a));
+        used.add(pick); week[pick] = (week[pick] || 0) + 1;
         const best = options[0];
-        const isCore = slot === 'core' || slot === 'finisher';
+        const isCore = slot.startsWith('core') || slot === 'finisher';
         items.push({
           id: pick, name: EX[pick].n, muscle: EX[pick].m,
           sets: isCore ? 3 : sets,
@@ -185,11 +280,12 @@
         });
       }
       const extra = [];
-      if (g.cardio && cardio) extra.push(`${cardio[1]}: ${g.cardio} мин в конце`);
-      else if (g.cardio) extra.push(`Кардио ${g.cardio} мин: быстрая ходьба или скакалка`);
-      return { day: i + 1, title: tpl.t, items, extra };
+      if (g.cardio && !W.noCardio) extra.push(cardio ? `${cardio[1]}: ${g.cardio} мин в конце` : `Кардио ${g.cardio} мин: быстрая ходьба или скакалка`);
+      return { day: i + 1, title: tpl.t, items, extra, min: Math.round((5 + items.length * perEx + cardioMin) / 5) * 5 };
     });
+    plan.wish = W.got;
+    return plan;
   }
 
-  window.Workout = { EX, GOALS, PROGRAMS, TYPICAL, buildPlan, available };
+  window.Workout = { EX, GOALS, PROGRAMS, TYPICAL, buildPlan, available, parseWish };
 })();

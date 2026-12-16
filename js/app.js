@@ -123,6 +123,34 @@
       markers[g.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(map);
     });
     renderGymList();
+    if (cityView) cityPins(cityView.pts, cityView.center);
+  }
+  // Залы другого города на той же карте (только открытые данные OSM — данные Google на нашей карте показывать нельзя).
+  // pts = [{id, lat, lon}] — номер на карте = номер в списке; null — вернуть Актобе.
+  let cityMarkers = [], cityView = null;
+  function cityPins(pts, center) {
+    cityView = pts ? { pts, center } : null;
+    document.body.classList.toggle('gmap', !!pts);
+    if (!map) return;
+    cityMarkers.forEach(m => m.remove()); cityMarkers = [];
+    Object.values(markers).forEach(m => { m.getElement().style.display = pts ? 'none' : ''; });
+    map.resize();
+    if (!pts) { map.jumpTo({ center: [57.175, 50.285], zoom: 11.3 }); return; }
+    pts.forEach((p, i) => {
+      const el = document.createElement('button');
+      el.className = 'pin' + (profile?.gym === 'g:' + p.id ? ' mine' : ''); el.title = p.name;
+      el.innerHTML = `<span>${i + 1}</span>`;
+      el.addEventListener('click', ev => { ev.stopPropagation(); Places.open(p.id); });
+      cityMarkers.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lon, p.lat]).addTo(map));
+    });
+    if (pts.length > 1) {
+      const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.lon, p.lat]));
+      map.fitBounds(b, { padding: 50, maxZoom: 14, duration: 0 });
+    } else map.jumpTo({ center: pts.length ? [pts[0].lon, pts[0].lat] : [center[2], center[1]], zoom: 13 });
+  }
+  function flyToCityPin(id) {
+    const p = cityView?.pts.find(x => x.id === id); if (!map || !p) return;
+    map.flyTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
   }
   // Подписи только по-русски (без дубля латиницей), без мусорных POI
   // Тёмная тема: та же подробная карта, перекрашенная в тёмные цвета
@@ -424,17 +452,19 @@
     $('#profileGym').innerHTML = '<option value="">— не выбран —</option>' + opts;
     $('#profileGym').value = profile?.gym || '';
   }
-  const buildFor = (g, o) => Workout.buildPlan({ eqList: [...planEq(g)], goal: o.goal, days: o.days, level: o.level, program: o.program });
+  const buildFor = (g, o) => Workout.buildPlan({ eqList: [...planEq(g)], goal: o.goal, days: o.days, level: o.level, program: o.program, dur: o.dur || 60, wish: o.wish || '' });
 
   function planHtml(plan, g, o) {
     const G = Workout.GOALS[o.goal];
     const sets = o.level === 'beginner' ? Math.max(2, G.sets - 1) : G.sets;
     const known = g.eqKnown || hasUserEq(g);
     const head = `<p class="note">${esc(g.name)} · ${esc(Workout.PROGRAMS[o.program].name)} · ${G.name}: ${sets} подхода × ${G.reps}, отдых ${G.rest}.</p>` +
+      (plan.wish.length ? `<div class="card wish-card"><b>Учёл пожелания:</b> ${plan.wish.map(esc).join(' · ')}</div>`
+        : o.wish ? `<div class="card wish-card"><b>Не всё понял в пожеланиях.</b> <span class="muted">Напиши проще (например «больше на руки», «болит спина») или спроси ИИ-тренера ниже.</span></div>` : '') +
       (known ? '' : `<div class="card warn-card"><b>Тренажёры зала пока неизвестны.</b> <span class="muted">План собран под типичную качалку. Спроси у зала в WhatsApp или отметь тренажёры в карточке зала — план обновится.</span></div>`);
     const days = plan.map(d => `
       <div class="day">
-        <div class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр.</span></div>
+        <div class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр. · ~${d.min} мин</span></div>
         <button class="primary small start-btn" data-start="${d.day - 1}">${SVG(IC.play)} Начать тренировку</button>
         ${d.items.map(x => `
           <div class="ex">
@@ -450,16 +480,26 @@
 
   function renderPlan() {
     const g = gymById($('#planGym').value) || GYMS[0];
-    const o = { goal: $('#planGoal').value, days: +$('#planDays').value, level: $('#planLevel').value, program: $('#planProgram').value };
+    const o = { goal: $('#planGoal').value, days: +$('#planDays').value, level: $('#planLevel').value, program: $('#planProgram').value, dur: +$('#planDur').value, wish: $('#planWish').value.trim() };
     store.set('planOpts', o);
     const plan = buildFor(g, o);
     lastPlan = { plan, rest: Workout.GOALS[o.goal].rest };
     $('#planOut').innerHTML = planHtml(plan, g, o) +
-      `<button class="ghost wide" id="planAsk">Спросить ИИ-тренера про этот план</button>
+      `<button class="ghost wide" id="planAsk">${o.wish ? 'Обсудить пожелания с ИИ-тренером' : 'Спросить ИИ-тренера про этот план'}</button>
        <p class="muted small">Разминка 5–10 минут перед каждой тренировкой. Вес подбирай так, чтобы последние 1–2 повторения давались тяжело, но с правильной техникой. Боль в суставах — повод остановиться.</p>`;
-    $('#planAsk').onclick = () => { showTab('ai'); sendChat('Фулбоди или сплит? Что мне лучше подходит'); };
+    $('#planAsk').onclick = () => { showTab('ai'); sendChat(o.wish ? `Мои пожелания к плану тренировок: «${o.wish}». Как лучше построить тренировки и что учесть?` : 'Фулбоди или сплит? Что мне лучше подходит'); };
   }
-  ['#planGym', '#planGoal', '#planDays', '#planLevel', '#planProgram'].forEach(s => $(s).addEventListener('change', renderPlan));
+  ['#planGym', '#planGoal', '#planDays', '#planLevel', '#planProgram', '#planDur'].forEach(s => $(s).addEventListener('change', renderPlan));
+  let wishT = 0;
+  $('#planWish').addEventListener('input', () => { clearTimeout(wishT); wishT = setTimeout(renderPlan, 500); });
+  const WISH_EX = ['больше на ягодицы', 'больше на руки', 'больше на грудь', 'пресс', 'болит колено', 'болит спина', 'без становой', 'без кардио'];
+  $('#wishChips').innerHTML = WISH_EX.map(w => `<button type="button" class="chip" data-wish="${w}">+ ${w}</button>`).join('');
+  $('#wishChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-wish]'); if (!b) return;
+    const el = $('#planWish'), v = el.value.trim();
+    if (!v.includes(b.dataset.wish)) el.value = v ? v + ', ' + b.dataset.wish : b.dataset.wish;
+    renderPlan();
+  });
   $('#planGym').addEventListener('change', () => { planTouched = true; });
   let lastPlan = null;
   $('#planOut').addEventListener('click', e => {
@@ -533,7 +573,7 @@
     if (v === 'camera') renderCamPick();
   }
   $('#foodSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showFoodSub(b.dataset.v); });
-  $$('[data-goto]').forEach(b => b.addEventListener('click', () => showFoodSub(b.dataset.goto)));
+  $$('[data-goto]').forEach(b => b.addEventListener('click', () => { showFoodSub(b.dataset.goto); if (b.hasAttribute('data-find')) setTimeout(() => { $('#camSearch').scrollIntoView({ block: 'center' }); $('#camSearch').focus(); }, 50); }));
 
   const ava = (f, cls = '') => `<img class="ava ${cls}" src="${foodImg(f)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
 
@@ -571,16 +611,17 @@
   $('#foodList').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) openFoodSheet(b.dataset.add); });
 
   // --- окно «сколько граммов» ---
-  let pendingPhoto = null;
-  function openFoodSheet(id, photo = null, grams = null) {
+  let pendingPhoto = null, editT = null;
+  const dayList = () => { const d = store.get('diary', {}); return { d, arr: (d[today()] = d[today()] || []) }; };
+  function openFoodSheet(id, photo = null, grams = null, edit = null) {
     const f = FOODS.find(x => x.id === id); if (!f) return;
-    pendingPhoto = photo;
+    pendingPhoto = photo; editT = edit;
     $('#sheetContent').innerHTML = `
       <div class="fs-head">${ava(f, 'big')}<div><h2>${esc(f.name)}</h2><div class="muted small">${f.kcal} ккал · Б ${f.p} · Ж ${f.f} · У ${f.c} на 100 г</div></div></div>
       <label>Сколько граммов<input id="fsGrams" type="number" min="1" max="3000" value="${grams || f.portion}" inputmode="numeric"></label>
       <div class="chips">${[...new Set([f.portion, 50, 100, 150, 200, 300])].sort((a, b) => a - b).map(g => `<button class="chip" data-g="${g}">${g} г</button>`).join('')}</div>
       <div id="fsCalc" class="fs-calc"></div>
-      <button class="primary" data-food-add="${f.id}">Добавить в дневник</button>`;
+      <button class="primary" data-food-add="${f.id}">${edit ? 'Сохранить' : 'Записать в «Мой день»'}</button>`;
     $('#sheet').dataset.mode = 'food';
     $('#sheet').hidden = false;
     const calc = () => { const g = +$('#fsGrams').value || 0; $('#fsCalc').innerHTML = `<b>${fmt(f.kcal * g / 100)} ккал</b> · Б ${fmt(f.p * g / 100)} · Ж ${fmt(f.f * g / 100)} · У ${fmt(f.c * g / 100)}`; };
@@ -593,10 +634,13 @@
     if (a) {
       const f = FOODS.find(x => x.id === a.dataset.foodAdd), grams = +$('#fsGrams').value;
       if (!grams || grams <= 0) return;
-      const d = store.get('diary', {}); (d[today()] = d[today()] || []).push({ id: f.id, g: grams, ph: pendingPhoto || undefined, t: Date.now() });
-      store.set('diary', d); closeSheet(); toast(`Добавлено: ${f.name}, ${grams} г`);
-      if (pendingPhoto) { pendingPhoto = null; resetCam(); showFoodSub('today'); }
-      else renderToday();
+      const { d, arr } = dayList();
+      if (editT) { const it = arr.find(x => x.t === editT); if (it) it.g = grams; store.set('diary', d); closeSheet(); editT = null; renderToday(); renderAuto(); return; }
+      arr.push({ id: f.id, g: grams, ph: pendingPhoto || undefined, t: Date.now() });
+      store.set('diary', d); closeSheet(); toast(`Записано: ${f.name}, ${grams} г`);
+      if (pendingPhoto) { pendingPhoto = null; resetCam(); }
+      if ($('#food-camera').classList.contains('on') || $('#food-catalog').classList.contains('on')) $('#camSearch').value = '';
+      showFoodSub('today');
     }
   }
 
@@ -605,26 +649,53 @@
     const pct = max ? Math.min(100, (val / max) * 100) : 0;
     return `<div><div class="bar-l"><span>${label}</span><span>${fmt(val)} / ${fmt(max)}</span></div><div class="bar"><div style="width:${pct}%;background:${color}"></div></div></div>`;
   }
+  const mealOf = t => { const h = new Date(t).getHours(); return h < 11 ? 'Завтрак' : h < 16 ? 'Обед' : 'Ужин'; };
+  const kcalOf = x => x.f.kcal * x.g / 100;
+  function diaryRow(x) {
+    return `<div class="diary-item">${x.ph ? `<img class="ava ph" src="${x.ph}" alt="">` : ava(x.f)}
+      <button class="di-name" data-edit="${x.t}">${esc(x.f.name)}<small>${x.g} г · Б ${fmt(x.f.p * x.g / 100)} · изменить</small></button>
+      <span class="di-k">${fmt(kcalOf(x))} ккал</span><button class="di-del" data-del="${x.t}" aria-label="Удалить">✕</button></div>`;
+  }
   function renderToday() {
     const t = Nutrition.targets(profile);
-    const items = (store.get('diary', {})[today()] || []).map((it, i) => ({ ...it, i, f: FOODS.find(f => f.id === it.id) })).filter(x => x.f);
-    const sum = items.reduce((a, x) => ({ k: a.k + x.f.kcal * x.g / 100, p: a.p + x.f.p * x.g / 100, f: a.f + x.f.f * x.g / 100, c: a.c + x.f.c * x.g / 100 }), { k: 0, p: 0, f: 0, c: 0 });
-    $('#todayTargets').innerHTML = t ? `
-      <div class="card"><div class="bars">
-        ${bar('Калории', sum.k, t.kcal, 'var(--accent)')}
-        ${bar('Белки, г', sum.p, t.protein, 'var(--p)')}
-        ${bar('Жиры, г', sum.f, t.fat, 'var(--f)')}
-        ${bar('Углеводы, г', sum.c, t.carbs, 'var(--c)')}
-      </div></div>` : `<div class="card"><b>Заполни профиль</b><p class="muted small">Чтобы посчитать твою норму калорий и БЖУ.</p><button class="primary" id="goProfile">Открыть профиль</button></div>`;
-    $('#goProfile')?.addEventListener('click', () => showTab('me'));
-    $('#diaryList').innerHTML = items.length ? items.map(x => `
-      <div class="diary-item">${x.ph ? `<img class="ava ph" src="${x.ph}" alt="">` : ava(x.f)}<span class="di-name">${esc(x.f.name)}<small>${x.g} г</small></span><span class="muted">${fmt(x.f.kcal * x.g / 100)} ккал <button data-del="${x.i}" aria-label="Удалить">✕</button></span></div>`).join('')
-      : '<div class="empty">Пока пусто</div>';
+    const items = (store.get('diary', {})[today()] || []).map(it => ({ ...it, f: FOODS.find(f => f.id === it.id) })).filter(x => x.f);
+    const sum = items.reduce((a, x) => ({ k: a.k + kcalOf(x), p: a.p + x.f.p * x.g / 100, f: a.f + x.f.f * x.g / 100, c: a.c + x.f.c * x.g / 100 }), { k: 0, p: 0, f: 0, c: 0 });
+    if (t) {
+      const left = Math.round(t.kcal - sum.k), pLeft = Math.round(t.protein - sum.p);
+      $('#todayTargets').innerHTML = `
+      <div class="card day-sum">
+        <div class="ds-top"><div><div class="ds-big ${left < 0 ? 'over' : ''}">${fmt(Math.abs(left))}</div>
+          <div class="muted small">${left >= 0 ? 'ккал ещё можно съесть сегодня' : 'ккал сверх нормы'}</div></div>
+          <div class="ds-of"><b>${fmt(sum.k)}</b><span>съедено из ${fmt(t.kcal)}</span></div></div>
+        <div class="bar big"><div style="width:${Math.min(100, sum.k / t.kcal * 100)}%;background:${left < 0 ? 'var(--warn)' : 'var(--accent)'}"></div></div>
+        <div class="bars bars3">
+          ${bar('Белок, г', sum.p, t.protein, 'var(--p)')}
+          ${bar('Жиры, г', sum.f, t.fat, 'var(--f)')}
+          ${bar('Углеводы, г', sum.c, t.carbs, 'var(--c)')}
+        </div>
+        <p class="muted small ds-tip">${!items.length ? 'Добавь первый приём пищи — фото или поиском.' : pLeft > 15 ? `Белка добрать ещё ${pLeft} г — например, ${Math.round(pLeft / 0.23 / 10) * 10} г куриного филе.` : pLeft <= 15 && pLeft > -30 && left >= -100 ? 'Белок в норме — отлично!' : ''}</p>
+      </div>`;
+    } else {
+      $('#todayTargets').innerHTML = `<div class="card"><b>Сначала узнай свою норму</b><p class="muted small">Впиши рост, вес и цель в профиле — посчитаю, сколько тебе нужно калорий и белка в день.</p><button class="primary" id="goProfile">Заполнить профиль</button></div>`;
+      $('#goProfile').addEventListener('click', () => showTab('me'));
+    }
+    const groups = ['Завтрак', 'Обед', 'Ужин'].map(n => ({ n, xs: items.filter(x => mealOf(x.t) === n) })).filter(g => g.xs.length);
+    $('#diaryList').innerHTML = items.length ? groups.map(g => `
+      <div class="meal-g"><div class="mg-h"><h3>${g.n}</h3><span class="muted small">${fmt(g.xs.reduce((a, x) => a + kcalOf(x), 0))} ккал</span></div>
+        ${g.xs.map(diaryRow).join('')}</div>`).join('')
+      : `<div class="card how"><b>Как это работает</b>
+          <ol><li>Сфотографируй еду — ИИ узнает блюдо и сам запишет сюда.</li><li>Или найди продукт поиском и укажи граммы.</li><li>Здесь видно, сколько калорий и белка ещё осталось до нормы.</li></ol></div>`;
   }
-  $('#diaryList').addEventListener('click', e => {
-    const b = e.target.closest('[data-del]'); if (!b) return;
-    const d = store.get('diary', {}); (d[today()] || []).splice(+b.dataset.del, 1); store.set('diary', d); renderToday();
-  });
+  function diaryClick(e) {
+    const del = e.target.closest('[data-del]'), ed = e.target.closest('[data-edit]');
+    if (!del && !ed) return;
+    const { d, arr } = dayList(), t = +(del || ed).dataset[del ? 'del' : 'edit'];
+    const i = arr.findIndex(x => x.t === t); if (i < 0) return;
+    if (ed) { openFoodSheet(arr[i].id, null, arr[i].g, t); return; }
+    const [gone] = arr.splice(i, 1); store.set('diary', d); renderToday(); renderAuto();
+    toast('Удалено: ' + (FOODS.find(f => f.id === gone.id)?.name || ''));
+  }
+  $('#diaryList').addEventListener('click', diaryClick);
 
   // --- камера ---
   let camThumb = null;
@@ -678,30 +749,53 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       camThumb = c.toDataURL('image/jpeg', 0.7);
       $('#camPreview').src = URL.createObjectURL(file); $('#camPreview').hidden = false; $('#camHint').hidden = true;
-      $('#camStep').hidden = false; renderCamPick();
-      if (Coach.canSee()) recognize(img); else $('#camSearch').focus();
+      autoT = []; renderCamPick();
+      if (Coach.canSee()) recognize(img);
+      else { $('#camAi').hidden = false; $('#camAi').innerHTML = '<p class="note">Выбери в поиске ниже, что на фото, — запишу вместе с фото.</p>'; $('#camSearch').focus(); }
     };
     img.src = URL.createObjectURL(file);
   }
   // распознавание блюда нейросетью (если подключена в config.js)
   async function recognize(img) {
     const box = $('#camAi');
-    $('#camNote').hidden = true; box.hidden = false; box.innerHTML = '<div class="ai-wait"><i></i><i></i><i></i> ИИ смотрит на фото…</div>';
+    box.hidden = false; box.innerHTML = '<div class="ai-wait"><i></i><i></i><i></i> ИИ смотрит на фото…</div>';
     const c = document.createElement('canvas'), s = Math.min(1, 1024 / Math.max(img.width, img.height));
     c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const res = await Coach.recognize(c.toDataURL('image/jpeg', 0.8).split(',')[1], FOODS.map(f => ({ id: f.id, name: f.name })));
     const items = (res?.items || []).filter(x => FOODS.some(f => f.id === x.id));
-    if (!items.length) { box.innerHTML = '<p class="note">Не получилось узнать блюдо. Выбери вручную ниже.</p>'; return; }
-    box.innerHTML = `<div class="field-l">Похоже на${res.comment ? ` <span class="muted small">— ${esc(res.comment)}</span>` : ''}</div>
-      <div class="pick-list">${items.map(x => { const f = FOODS.find(y => y.id === x.id); return `<button class="pick ai" data-pick="${f.id}" data-grams="${Math.round(x.grams) || ''}">${ava(f)}<span>${esc(f.name)}${x.grams ? `<small>≈ ${Math.round(x.grams)} г</small>` : ''}</span></button>`; }).join('')}</div>`;
+    if (!items.length) { box.innerHTML = '<p class="note">Не получилось узнать блюдо. Найди его в поиске ниже — запишу с этим фото.</p>'; $('#camSearch').focus(); return; }
+    // сразу записываем в «Мой день» — человек может поправить граммы или удалить
+    const { d, arr } = dayList(), now = Date.now();
+    autoT = items.map((x, k) => {
+      const f = FOODS.find(y => y.id === x.id), e = { id: f.id, g: Math.round(x.grams) || f.portion, ph: k === 0 ? camThumb : undefined, t: now + k };
+      arr.push(e); return e.t;
+    });
+    autoComment = res.comment || '';
+    store.set('diary', d); camThumb = null; renderAuto(); renderHome();
   }
-  $('#camAi').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb, +b.dataset.grams || null); });
-  function resetCam() { $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#galIn').value = ''; stopWebcam(); $('#webcamErr').hidden = true; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camStep').hidden = true; $('#camSearch').value = ''; }
+  let autoT = [], autoComment = '';
+  function renderAuto() {
+    const box = $('#camAi'); if (!autoT.length) return;
+    const xs = (store.get('diary', {})[today()] || []).filter(x => autoT.includes(x.t)).map(x => ({ ...x, f: FOODS.find(f => f.id === x.id) })).filter(x => x.f);
+    if (!xs.length) { box.innerHTML = '<p class="note">Всё убрал. Найди нужное блюдо в поиске ниже.</p>'; return; }
+    box.innerHTML = `<div class="card auto-log">
+      <div class="al-h"><b>✓ Записал в «Мой день»</b><span>${fmt(xs.reduce((a, x) => a + kcalOf(x), 0))} ккал</span></div>
+      ${autoComment ? `<p class="muted small">${esc(autoComment)}</p>` : ''}
+      ${xs.map(diaryRow).join('')}
+      <p class="muted small">Граммы ИИ оценивает на глаз — нажми на блюдо, чтобы поправить. Не то блюдо — удали ✕ и найди нужное ниже.</p>
+      <div class="row"><button class="primary" data-adone>Готово</button><button class="ghost" data-anew>Ещё фото</button></div></div>`;
+  }
+  $('#camAi').addEventListener('click', e => {
+    if (e.target.closest('[data-adone]')) { resetCam(); showFoodSub('today'); return; }
+    if (e.target.closest('[data-anew]')) { resetCam(); (touch ? $('#camIn') : $('#galIn')).click(); return; }
+    diaryClick(e);
+  });
+  function resetCam() { autoT = []; $('#camAi').hidden = true; $('#camAi').innerHTML = ''; camThumb = null; $('#camIn').value = ''; $('#galIn').value = ''; stopWebcam(); $('#webcamErr').hidden = true; $('#camPreview').hidden = true; $('#camHint').hidden = false; $('#camSearch').value = ''; renderCamPick(); }
   function renderCamPick() {
     const q = $('#camSearch').value.trim().toLowerCase();
     const list = FOODS.filter(f => !q || f.name.toLowerCase().includes(q)).sort((a, b) => (b.cat === 'dish') - (a.cat === 'dish')).slice(0, 18);
-    $('#camPick').innerHTML = list.map(f => `<button class="pick" data-pick="${f.id}">${ava(f)}<span>${esc(f.name)}</span></button>`).join('') || '<div class="empty">Не нашёл — попробуй другое слово</div>';
+    $('#camPick').innerHTML = list.map(f => `<button class="pick" data-pick="${f.id}">${ava(f)}<span>${esc(f.name)}<small>${f.kcal} ккал / 100 г</small></span></button>`).join('') || '<div class="empty">Не нашёл — попробуй другое слово</div>';
   }
   $('#camSearch').addEventListener('input', renderCamPick);
   $('#camPick').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) openFoodSheet(b.dataset.pick, camThumb); });
@@ -767,13 +861,19 @@
         ${!kOk || !pOk ? `<p class="note" style="color:var(--warn)">Бюджета не хватает, чтобы закрыть норму${!pOk ? ' по белку' : ''}. Увеличь сумму или убери ограничения.</p>`
           : budget - d.spent > 300 ? `<p class="note">Норма закрыта, остаётся ~${fmt(budget - d.spent)} ₸.</p>` : ''}
       </div>
-      ${d.meals.map(m => `<div class="meal"><h3>${m.name}</h3>${m.items.map(x => `<div class="meal-item">${ava(x.f)}<span>${esc(x.f.name)}</span><b>${x.grams} г</b></div>`).join('')}</div>`).join('')}
+      ${d.meals.map((m, mi) => `<div class="meal"><div class="mg-h"><h3>${m.name}</h3><button class="link" data-eat="${mi}">Съел — записать</button></div>${m.items.map(x => `<div class="meal-item">${ava(x.f)}<span>${esc(x.f.name)}</span><b>${x.grams} г</b></div>`).join('')}</div>`).join('')}
       <h2>Список покупок${r.days.length > 1 ? ` на ${r.days.length} дн.` : ''}</h2>
       <div class="card shop">${r.shopping.map(x => `<div class="meal-item">${ava(x.f)}<span>${esc(x.f.name)}<small>${fmt(x.grams)} г · ${x.packs} уп.</small></span><b>~${fmt(x.cost)} ₸</b></div>`).join('')}
         <div class="shop-total"><span>Итого</span><b>~${fmt(r.total)} ₸</b></div></div>
       <p class="muted small">Крупы и макароны — вес в сухом виде. Цены примерные. Итог считается по целым упаковкам, поэтому может быть выше дневного бюджета × дни — остатки пойдут на следующие дни.${allergies.size ? ' Учтены аллергии: ' + [...allergies].map(a => window.ALLERGENS[a].toLowerCase()).join(', ') + '.' : ''}</p>`;
   }
-  $('#budgetOut').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { menuDay = +b.dataset.day; renderMenu(); } });
+  $('#budgetOut').addEventListener('click', e => {
+    const b = e.target.closest('[data-day]'); if (b) { menuDay = +b.dataset.day; renderMenu(); return; }
+    const ea = e.target.closest('[data-eat]'); if (!ea || !lastMenu) return;
+    const m = lastMenu.r.days[menuDay].meals[+ea.dataset.eat], { d, arr } = dayList(), now = Date.now();
+    m.items.forEach((x, k) => arr.push({ id: x.f.id, g: x.grams, t: now + k }));
+    store.set('diary', d); ea.textContent = 'Записано ✓'; ea.disabled = true; toast(`${m.name} записан в «Мой день»`);
+  });
 
   // ================= ПРОФИЛЬ И АККАУНТ =================
   function fillProfileForm() {
@@ -879,13 +979,13 @@
 
   // --- старт ---
   const po = store.get('planOpts', null);
-  if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
-  if (Coach.canSee()) $('#camNote').hidden = true;
+  if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; if (po.dur) $('#planDur').value = po.dur; if (po.wish) $('#planWish').value = po.wish; }
   Places.init({ store, esc, toast, getProfile: () => profile,
     setMyGym: id => { profile = { ...(profile || {}), gym: id }; store.set('profile', profile); fillGymSelects(); fillProfileForm(); renderProfileOut(); },
     onGymsChange: () => { fillGymSelects(); fillProfileForm(); if ($('#tab-home').classList.contains('active')) renderHome(); if ($('#tab-train').classList.contains('active')) renderPlan(); },
     planFor: id => { closeSheet(); fillGymSelects(); $('#planGym').value = id; planTouched = true; showTab('train'); },
-    onHomeCity: () => { initMap(); setTimeout(() => map && map.resize(), 50); renderGymList(); } });
+    onHomeCity: () => { initMap(); cityPins(null); setTimeout(() => map && map.resize(), 50); renderGymList(); },
+    cityPins: (pts, c) => { if ($('#tab-map').classList.contains('active')) initMap(); cityPins(pts, c); }, flyToCityPin });
   Log.init({ store, esc, fmt, today, toast, getProfile: () => profile,
     saveWeight: kg => { if (profile) { profile.weight = kg; store.set('profile', profile); fillProfileForm(); renderProfileOut(); } },
     onChange: () => { if ($('#tab-home').classList.contains('active')) renderHome(); } });

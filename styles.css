@@ -237,14 +237,14 @@ main { position: fixed; top: calc(var(--top-h) + env(safe-area-inset-top)); bott
 .search-row { position: relative; }
 .search-row svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
 .search-row input { padding-left: 40px !important; }
-.search-row input, #foodSearch, #camSearch, input[type=number], input[type=search], input[type=text], select {
+.search-row input, #foodSearch, #camSearch, input[type=number], input[type=search], input[type=text], select, textarea {
   width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 11px 13px; outline: none; font-size: 16px; min-height: 46px; transition: border-color .15s, box-shadow .15s;
 }
 select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366728a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 11px center; background-size: 18px; }
-input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 6px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -789,7 +789,7 @@ body.wk-open { overflow: hidden; }
 /* v16: залы других городов (Google Places) */
 .city-row { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-weight: 700; }
 .city-row select { flex: 1; margin: 0; }
-body.gcity #mapBox, body.gcity #eqFilter, body.gcity .panel > .list-head, body.gcity #gymList, body.gcity .aktobe-only { display: none !important; }
+body.gcity:not(.gmap) #mapBox, body.gcity #eqFilter, body.gcity .panel > .list-head, body.gcity #gymList, body.gcity .aktobe-only { display: none !important; }
 body:not(.gcity) #gBox { display: none; }
 .gym .num.g { background: var(--soft); color: var(--muted); }
 .gym .rt.go { font-size: 22px; color: var(--muted); }
@@ -798,4 +798,39 @@ body:not(.gcity) #gBox { display: none; }
 .gkv b { color: var(--muted); font-weight: 600; }
 .gacts { margin-top: 10px; }
 .gacts > * { flex: 1 1 160px; }
-@media (min-width: 900px) { body.gcity .panel { width: auto; flex: 1; max-width: 820px; border-right: 0; margin: 0 auto; } }
+@media (min-width: 900px) { body.gcity:not(.gmap) .panel { width: auto; flex: 1; max-width: 820px; border-right: 0; margin: 0 auto; } }
+
+/* v18: понятный раздел «Питание» */
+.sub-intro { margin: 2px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.add-row { margin: 12px 0 6px; }
+.add-row > * { flex: 1; }
+.day-sum .ds-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+.ds-big { font: 800 38px/1 var(--fh); color: var(--accent); letter-spacing: -.5px; }
+.ds-big.over { color: var(--warn); }
+.ds-of { text-align: right; display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.ds-of b { font: 700 18px var(--fh); color: var(--text); }
+.bar.big { height: 12px; margin-bottom: 14px; }
+.bars.bars3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bars.bars3 .bar-l { font-size: 11.5px; flex-direction: column; gap: 1px; }
+.ds-tip { margin: 10px 0 0; }
+.ds-tip:empty { display: none; }
+.meal-g { margin-top: 14px; }
+.mg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mg-h h3 { margin: 0 0 2px; }
+.diary-item .di-name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: inherit; font: 600 14px var(--fb, inherit); cursor: pointer; padding: 0; display: flex; flex-direction: column; }
+.diary-item .di-name small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.diary-item .di-name:hover small { color: var(--accent); }
+.diary-item .di-k { color: var(--muted); white-space: nowrap; }
+.how ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.auto-log { border-color: var(--accent); margin-top: 12px; }
+.auto-log .al-h { display: flex; justify-content: space-between; align-items: center; color: var(--accent); }
+.auto-log .row { margin-top: 10px; }
+.find-h { margin-top: 18px; }
+#camAi { margin-top: 4px; }
+/* залы других городов на карте */
+body.gmap .panel > .list-head { display: none !important; }
+/* v18: пожелания к плану */
+#planWish { width: 100%; resize: vertical; min-height: 54px; font: inherit; }
+.wish-chips { margin-top: -2px; }
+.wish-chips .chip { font-size: 12px; padding: 5px 10px; }
+.wish-card { border-color: var(--accent); background: var(--accent-soft); }

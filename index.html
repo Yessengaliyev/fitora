@@ -80,11 +80,21 @@
               <option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
             </select></label>
           </div>
-          <label>Уровень<select id="planLevel">
-            <option value="beginner">Новичок (до 6 мес)</option>
-            <option value="mid">Средний</option>
-            <option value="pro">Опытный</option>
-          </select></label>
+          <div class="grid2">
+            <label>Уровень<select id="planLevel">
+              <option value="beginner">Новичок (до 6 мес)</option>
+              <option value="mid">Средний</option>
+              <option value="pro">Опытный</option>
+            </select></label>
+            <label>Время на тренировку<select id="planDur">
+              <option value="45">45 минут</option>
+              <option value="60" selected>1 час</option>
+              <option value="90">1,5 часа</option>
+            </select></label>
+          </div>
+          <label>Пожелания <span class="muted small">— необязательно</span>
+            <textarea id="planWish" rows="2" maxlength="300" placeholder="Например: больше на ягодицы, болит колено, без становой"></textarea></label>
+          <div class="chips wish-chips" id="wishChips"></div>
         </div>
         <div id="planOut"></div>
       </div>
@@ -112,23 +122,24 @@
       <div class="wrap">
         <h1>Питание</h1>
         <div class="seg seg4" id="foodSeg">
-          <button data-v="today" class="on">Сегодня</button>
-          <button data-v="camera">Камера</button>
-          <button data-v="catalog">Каталог</button>
+          <button data-v="today" class="on">Мой день</button>
+          <button data-v="camera">Добавить еду</button>
           <button data-v="budget">Меню</button>
+          <button data-v="catalog">Продукты</button>
         </div>
 
         <div id="food-today" class="sub on">
+          <p class="sub-intro">Сколько ты съел сегодня и сколько ещё можно до твоей нормы.</p>
           <div id="todayTargets"></div>
-          <h2>Съедено сегодня</h2>
-          <div id="diaryList"></div>
-          <div class="row" style="margin-top:10px">
-            <button class="ghost" data-goto="camera">Сфотографировать еду</button>
-            <button class="ghost" data-goto="catalog">Добавить из каталога</button>
+          <div class="row add-row">
+            <button class="primary" data-goto="camera">Сфотографировать еду</button>
+            <button class="ghost" data-goto="camera" data-find>Найти продукт</button>
           </div>
+          <div id="diaryList"></div>
         </div>
 
         <div id="food-camera" class="sub">
+          <p class="sub-intro">Сфотографируй тарелку — ИИ узнает блюдо, посчитает калории и сам запишет в «Мой день». Или найди продукт поиском ниже.</p>
           <div class="card cam-card">
             <label class="cam-drop" for="camIn">
               <img id="camPreview" alt="" hidden>
@@ -150,15 +161,14 @@
             </div>
             <p class="note dc-err" id="webcamErr" hidden></p>
           </div>
-          <div id="camStep" hidden>
-            <div id="camAi" hidden></div>
-            <p class="note" id="camNote">Автоматическое распознавание блюда по фото появится с подключением нейросети. Пока выбери, что на фото, — посчитаю КБЖУ и сохраню в дневник вместе с фото.</p>
-            <input id="camSearch" type="search" placeholder="Что на фото? Плов, курица, гречка…" autocomplete="off">
-            <div id="camPick" class="pick-list"></div>
-          </div>
+          <div id="camAi" hidden></div>
+          <h2 class="find-h">Найти продукт или блюдо</h2>
+          <input id="camSearch" type="search" placeholder="Плов, курица, гречка, банан…" autocomplete="off">
+          <div id="camPick" class="pick-list"></div>
         </div>
 
         <div id="food-catalog" class="sub">
+          <p class="sub-intro">Цены продуктов и сколько в них белка — чтобы покупать выгоднее. Нажми «+», чтобы записать в «Мой день».</p>
           <input id="foodSearch" type="search" placeholder="Поиск продукта…" autocomplete="off">
           <div class="chips" id="foodCats"></div>
           <div class="sort-row">
@@ -175,6 +185,7 @@
         </div>
 
         <div id="food-budget" class="sub">
+          <p class="sub-intro">Скажи, сколько готов тратить на еду в день, — составлю меню под твою норму и список покупок.</p>
           <form id="menuForm" class="card">
             <div class="grid2">
               <label>Бюджет в день, ₸<input id="budgetIn" type="number" min="500" step="100" value="2500"></label>
