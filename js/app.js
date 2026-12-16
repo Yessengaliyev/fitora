@@ -19,7 +19,7 @@
   let profile = store.get('profile', null);
   let userEq = store.get('userEq', {}); // { gymId: { add:[], remove:[] } }
 
-  const gymById = id => GYMS.find(g => g.id === id);
+  const gymById = id => GYMS.find(g => g.id === id) || (window.Places && Places.extra[id]) || null;
   const hasUserEq = g => !!(userEq[g.id] && (userEq[g.id].add.length || userEq[g.id].remove.length));
   function gymEq(g) {
     const u = userEq[g.id] || { add: [], remove: [] };
@@ -53,7 +53,7 @@
     if (!$('#tab-' + name)) name = 'home';
     $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
     $$('.bottom button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
-    if (name === 'map') { initMap(); setTimeout(() => map && map.resize(), 50); }
+    if (name === 'map') { initMap(); setTimeout(() => map && map.resize(), 50); Places.onShow(); }
     if (name === 'train') renderPlan();
     if (name === 'ai') renderChat();
     if (name === 'food') renderToday();
@@ -331,6 +331,7 @@
   }
 
   function openGym(id) {
+    if (String(id).startsWith('g:')) { Places.open(id.slice(2)); return; }
     const g = gymById(id); if (!g) return;
     if (map) map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
     const eq = gymEq(g);
@@ -412,10 +413,14 @@
 
   // ================= ПЛАН ТРЕНИРОВКИ =================
   $('#planProgram').innerHTML = Object.entries(Workout.PROGRAMS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+  let planTouched = false;
   function fillGymSelects() {
-    const opts = GYMS.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+    const ex = Object.values(Places.extra);
+    const opts = (ex.length ? '<optgroup label="Актобе">' : '') + GYMS.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') +
+      (ex.length ? '</optgroup><optgroup label="Другие города">' + ex.map(g => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.city)}</option>`).join('') + '</optgroup>' : '');
     const pg = $('#planGym'), cur = pg.value;
-    pg.innerHTML = opts; pg.value = cur || profile?.gym || GYMS[0].id;
+    pg.innerHTML = opts; pg.value = (planTouched && cur) || profile?.gym || cur || GYMS[0].id;
+    if (!pg.value) pg.value = GYMS[0].id;
     $('#profileGym').innerHTML = '<option value="">— не выбран —</option>' + opts;
     $('#profileGym').value = profile?.gym || '';
   }
@@ -455,6 +460,7 @@
     $('#planAsk').onclick = () => { showTab('ai'); sendChat('Фулбоди или сплит? Что мне лучше подходит'); };
   }
   ['#planGym', '#planGoal', '#planDays', '#planLevel', '#planProgram'].forEach(s => $(s).addEventListener('change', renderPlan));
+  $('#planGym').addEventListener('change', () => { planTouched = true; });
   let lastPlan = null;
   $('#planOut').addEventListener('click', e => {
     const b = e.target.closest('[data-start]'); if (!b || !lastPlan) return;
@@ -875,6 +881,11 @@
   const po = store.get('planOpts', null);
   if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; }
   if (Coach.canSee()) $('#camNote').hidden = true;
+  Places.init({ store, esc, toast, getProfile: () => profile,
+    setMyGym: id => { profile = { ...(profile || {}), gym: id }; store.set('profile', profile); fillGymSelects(); fillProfileForm(); renderProfileOut(); },
+    onGymsChange: () => { fillGymSelects(); fillProfileForm(); if ($('#tab-home').classList.contains('active')) renderHome(); if ($('#tab-train').classList.contains('active')) renderPlan(); },
+    planFor: id => { closeSheet(); fillGymSelects(); $('#planGym').value = id; planTouched = true; showTab('train'); },
+    onHomeCity: () => { initMap(); setTimeout(() => map && map.resize(), 50); renderGymList(); } });
   Log.init({ store, esc, fmt, today, toast, getProfile: () => profile,
     saveWeight: kg => { if (profile) { profile.weight = kg; store.set('profile', profile); fillProfileForm(); renderProfileOut(); } },
     onChange: () => { if ($('#tab-home').classList.contains('active')) renderHome(); } });

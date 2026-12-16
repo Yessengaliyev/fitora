@@ -14,8 +14,16 @@
 // POST /food  {image: base64 jpeg, foods:[{id,name}]}       → {items:[{id,grams}], comment, by}
 // GET  /      → {ok, providers}  — проверка, что сервер жив и какие нейросети подключены
 // GET  /?test=1 → пробный короткий запрос к каждой нейросети, показывает ошибки (для настройки)
+// POST /places {city, lat, lon, r, pageToken} → {places:[{id,name,address,maps}], next}   — залы города из Google Places
+// POST /place  {id, lite}                     → {id,name,address,rating,reviews,phone,hours,site,maps} — карточка зала
+//
+// Залы из Google: секрет GOOGLE_PLACES_KEY (ключ Google Cloud с включённым «Places API (New)»).
+// Правила Google: данные Places нельзя показывать на карте не от Google и нельзя хранить (кроме id места),
+// поэтому сервер ничего не кэширует, а сайт показывает эти залы списком с пометкой Google.
+// Список берёт только поля уровня Pro (5000 бесплатных запросов в месяц), рейтинг/телефон/часы —
+// только при открытии карточки (Enterprise, 1000 бесплатных в месяц).
 
-const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'http://localhost:5180'];
+const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'https://fitorakz.com', 'https://www.fitorakz.com', 'http://localhost:5180'];
 
 const COACH_SYSTEM = `Ты — ИИ-тренер приложения Fitora для тренажёрных залов Актобе (Казахстан).
 Отвечай по-русски (если пишут по-казахски — по-казахски), дружелюбно и по делу, коротко: 2–6 предложений или короткий список.
@@ -209,13 +217,52 @@ function cors(origin) {
 const json = (data, status, origin) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
 
+// ---------- залы из Google Places ----------
+const PLACES = 'https://places.googleapis.com/v1/';
+async function gplaces(env, path, init, fields) {
+  if (!env.GOOGLE_PLACES_KEY) { const e = new Error('no-key'); e.code = 503; throw e; }
+  const r = await fetch(PLACES + path, { ...init, headers: { 'X-Goog-Api-Key': env.GOOGLE_PLACES_KEY, 'X-Goog-FieldMask': fields, 'content-type': 'application/json', 'Accept-Language': 'ru' } });
+  if (!r.ok) { const e = new Error(`places ${r.status} ` + (await r.text()).slice(0, 300)); e.code = r.status === 429 ? 429 : 502; throw e; }
+  return r.json();
+}
+const clampN = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+async function places(env, req) {
+  const city = String(req.city || '').slice(0, 60).trim();
+  if (!city) return { places: [], next: null };
+  const lat = clampN(req.lat, 40, 56, 48), lon = clampN(req.lon, 46, 88, 67), rad = clampN(req.r, 0.05, 0.6, 0.25);
+  const body = {
+    textQuery: `тренажёрный зал ${city}`, languageCode: 'ru', regionCode: 'KZ', pageSize: 20,
+    locationRestriction: { rectangle: { low: { latitude: lat - rad, longitude: lon - rad * 1.5 }, high: { latitude: lat + rad, longitude: lon + rad * 1.5 } } },
+    ...(req.pageToken ? { pageToken: String(req.pageToken).slice(0, 1000) } : {}),
+  };
+  const j = await gplaces(env, 'places:searchText', { method: 'POST', body: JSON.stringify(body) },
+    'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.businessStatus,nextPageToken');
+  return {
+    places: (j.places || []).filter(p => p.businessStatus !== 'CLOSED_PERMANENTLY')
+      .map(p => ({ id: p.id, name: p.displayName?.text || '', address: p.formattedAddress || '', maps: p.googleMapsUri || '' })),
+    next: j.nextPageToken || null,
+  };
+}
+async function place(env, req) {
+  const id = String(req.id || '');
+  if (!/^[A-Za-z0-9_-]{10,300}$/.test(id)) { const e = new Error('bad id'); e.code = 400; throw e; }
+  const lite = 'id,displayName,formattedAddress,googleMapsUri';
+  const p = await gplaces(env, 'places/' + id + '?languageCode=ru&regionCode=KZ', { method: 'GET' },
+    req.lite ? lite : lite + ',rating,userRatingCount,nationalPhoneNumber,internationalPhoneNumber,regularOpeningHours.weekdayDescriptions,websiteUri');
+  return {
+    id: p.id, name: p.displayName?.text || '', address: p.formattedAddress || '', maps: p.googleMapsUri || '',
+    rating: p.rating ?? null, reviews: p.userRatingCount ?? 0,
+    phone: p.internationalPhoneNumber || p.nationalPhoneNumber || '', hours: p.regularOpeningHours?.weekdayDescriptions || [], site: p.websiteUri || '',
+  };
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
     if (request.method === 'GET') {
       const list = providers(env);
-      if (new URL(request.url).searchParams.get('test') !== '1') return json({ ok: true, providers: list.map(p => p[0]) }, 200, origin);
+      if (new URL(request.url).searchParams.get('test') !== '1') return json({ ok: true, providers: list.map(p => p[0]), places: !!env.GOOGLE_PLACES_KEY }, 200, origin);
       const test = [];
       for (const [name, fn] of list) {
         const t0 = Date.now();
@@ -231,11 +278,11 @@ export default {
     try {
       const req = await request.json();
       const path = new URL(request.url).pathname.replace(/\/+$/, '');
-      const data = path.endsWith('/food') ? await food(env, req) : await chat(env, req);
+      const data = path.endsWith('/food') ? await food(env, req) : path.endsWith('/places') ? await places(env, req) : path.endsWith('/place') ? await place(env, req) : await chat(env, req);
       return json(data, 200, origin);
     } catch (e) {
       console.log(String(e));
-      return json({ error: 'server' }, 500, origin);
+      return json({ error: e.message === 'no-key' ? 'no-key' : 'server' }, e.code || 500, origin);
     }
   },
 };
