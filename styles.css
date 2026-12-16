@@ -829,6 +829,8 @@ body:not(.gcity) #gBox { display: none; }
 #camAi { margin-top: 4px; }
 /* залы других городов на карте */
 body.gmap .panel > .list-head { display: none !important; }
+/* v19: фото зала */
+.gym-photo { width: 100%; height: 170px; object-fit: cover; border-radius: 14px; margin: 10px 0 2px; display: block; }
 /* v18: пожелания к плану */
 #planWish { width: 100%; resize: vertical; min-height: 54px; font: inherit; }
 .wish-chips { margin-top: -2px; }

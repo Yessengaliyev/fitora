@@ -1,21 +1,15 @@
 // Залы других городов Казахстана — из Google Places через наш сервер (server/worker.js: /places, /place).
 // Правила Google: эти данные нельзя показывать на карте не от Google и нельзя хранить,
 // поэтому здесь только список с пометкой «Google Maps», а на устройстве сохраняется лишь id выбранного зала.
-// Пока ключ Google не подключён, показываются залы из OpenStreetMap (data/osm-gyms.js, id начинается с «o»).
+// Сейчас у всех 4 городов своя база (data/gyms.js, data/gyms-kz.js); Google Places — на будущее для других городов.
 (function () {
   let A = null; // helpers из app.js
   const $ = s => document.querySelector(s);
+  // Пока 4 города со своей базой залов (data/gyms.js и data/gyms-kz.js) — показываются как Актобе.
   const CITIES = [
-    ['Актобе', 50.283, 57.167, 0.12], // свои подробные данные и карта
-    ['Алматы', 43.238, 76.945, 0.2], ['Астана', 51.128, 71.43, 0.18], ['Шымкент', 42.315, 69.587, 0.16],
-    ['Караганда', 49.806, 73.085, 0.14], ['Актау', 43.651, 51.158, 0.1], ['Атырау', 47.094, 51.924, 0.12],
-    ['Тараз', 42.9, 71.378, 0.1], ['Павлодар', 52.287, 76.967, 0.1], ['Усть-Каменогорск', 49.948, 82.628, 0.12],
-    ['Семей', 50.411, 80.227, 0.1], ['Костанай', 53.214, 63.632, 0.1], ['Кызылорда', 44.853, 65.509, 0.1],
-    ['Уральск', 51.233, 51.367, 0.1], ['Петропавловск', 54.866, 69.135, 0.1], ['Туркестан', 43.297, 68.252, 0.08],
-    ['Талдыкорган', 45.017, 78.373, 0.08], ['Кокшетау', 53.283, 69.383, 0.08], ['Темиртау', 50.054, 72.964, 0.07],
-    ['Экибастуз', 51.723, 75.322, 0.07], ['Жезказган', 47.783, 67.767, 0.07], ['Рудный', 52.967, 63.117, 0.06],
-    ['Конаев', 43.867, 77.067, 0.07], ['Сатпаев', 47.9, 67.533, 0.06],
+    ['Актобе', 50.283, 57.167, 0.12], ['Алматы', 43.238, 76.945, 0.2], ['Астана', 51.128, 71.43, 0.18], ['Шымкент', 42.315, 69.587, 0.16],
   ];
+  const OWN = new Set(CITIES.map(c => c[0]));
   const HOME = 'Актобе';
   const zal = n => (n % 10 === 1 && n % 100 !== 11) ? 'зал' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'зала' : 'залов';
   const endpoint = () => ((window.SHYMYR_CONFIG || {}).aiEndpoint || '').replace(/\/+$/, '');
@@ -63,10 +57,11 @@
   function useOsm(c) { source = 'osm'; list = OSM.filter(o => o.city === c); next = null; err = list.length ? '' : 'В этом городе пока нет залов в открытых данных. Скоро подключим полный список.'; }
   const cityOf = n => CITIES.find(c => c[0] === n);
   function setCity(n) {
-    city = cityOf(n) ? n : HOME; A.store.set('city', city);
-    document.body.classList.toggle('gcity', city !== HOME);
+    city = cityOf(n) ? n : HOME;
+    document.body.classList.toggle('gcity', !OWN.has(city));
     $('#citySel').value = city;
-    if (city === HOME) { A.onHomeCity(); return; }
+    if (OWN.has(city)) { A.onCity(city); return; }
+    A.store.set('city', city);
     list = []; next = null; err = ''; render(); load();
   }
   async function load(more) {
@@ -191,14 +186,13 @@
 
   function init(api) {
     A = api; bind();
-    const start = A.store.get('city', null) || (String(A.getProfile()?.gym || '').startsWith('g:') ? saved()[A.getProfile().gym.slice(2)]?.city : null) || HOME;
-    city = cityOf(start) ? start : HOME;
+    city = A.curCity();
     $('#citySel').value = city;
-    document.body.classList.toggle('gcity', city !== HOME);
+    document.body.classList.remove('gcity');
     Object.keys(saved()).forEach(pid => { extra['g:' + pid] = asGym(pid, saved()[pid].city); });
     ensureNames();
   }
   // вызывается при открытии вкладки «Залы»
-  function onShow() { if (city !== HOME && !list.length && !loading) load(); else if (city !== HOME) render(); }
+  function onShow() { if (OWN.has(city)) return; if (!list.length && !loading) load(); else render(); }
   window.Places = { init, onShow, open, extra, cities: () => CITIES.map(c => c[0]), city: () => city, enabled };
 })();

@@ -14,12 +14,24 @@
 
   const EQ = window.EQUIPMENT, FOODS = window.FOODS, foodImg = window.foodImg;
   const popScore = g => g.rating * Math.log10(g.reviews + 10);
-  const GYMS = window.GYMS.slice().sort((a, b) => popScore(b) - popScore(a));
-  const NUM = Object.fromEntries(GYMS.map((g, i) => [g.id, i + 1]));
+  // Залы всех 4 городов; на экране — только выбранный город (как в Актобе: карта, номера, цены, WhatsApp, Инстаграм)
+  const ALL = window.GYMS.map(g => ({ city: 'Актобе', ...g })).concat(window.GYMS_KZ || []);
+  const CITY_C = { 'Актобе': [57.175, 50.285, 11.3], 'Алматы': [76.92, 43.24, 11], 'Астана': [71.43, 51.13, 11], 'Шымкент': [69.6, 42.33, 11.5] };
+  const CITY_IN = { 'Актобе': 'Актобе', 'Алматы': 'Алматы', 'Астана': 'Астаны', 'Шымкент': 'Шымкента' };
+  const info = g => !!g.wa + !!g.ig + !!(g.prices.month || g.prices.year) + (g.lat != null);
+  let CITY = CITY_C[store.get('city', '')] ? store.get('city', '') : 'Актобе';
+  let GYMS = [], NUM = {};
+  function pickCity(c) {
+    CITY = CITY_C[c] ? c : 'Актобе';
+    GYMS = ALL.filter(g => g.city === CITY).sort((a, b) => popScore(b) - popScore(a) || info(b) - info(a));
+    NUM = Object.fromEntries(GYMS.map((g, i) => [g.id, i + 1]));
+  }
+  pickCity(CITY);
+  const zalW = n => (n % 10 === 1 && n % 100 !== 11) ? 'зал' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'зала' : 'залов';
   let profile = store.get('profile', null);
   let userEq = store.get('userEq', {}); // { gymId: { add:[], remove:[] } }
 
-  const gymById = id => GYMS.find(g => g.id === id) || (window.Places && Places.extra[id]) || null;
+  const gymById = id => ALL.find(g => g.id === id) || (window.Places && Places.extra[id]) || null;
   const hasUserEq = g => !!(userEq[g.id] && (userEq[g.id].add.length || userEq[g.id].remove.length));
   function gymEq(g) {
     const u = userEq[g.id] || { add: [], remove: [] };
@@ -107,7 +119,7 @@
     if (!window.maplibregl) { $('#map').innerHTML = '<div class="empty">Карта не загрузилась (нет интернета). Список залов ниже.</div>'; renderGymList(); return; }
     map = new maplibregl.Map({
       container: 'map', style: mapStyle(),
-      center: [57.175, 50.285], zoom: 11.3, minZoom: 9, maxZoom: 19.5,
+      center: CITY_C[CITY].slice(0, 2), zoom: CITY_C[CITY][2], minZoom: 4, maxZoom: 19.5,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, fadeDuration: 0,
     });
     map.touchZoomRotate.disableRotation();
@@ -115,15 +127,27 @@
     // авторские права OSM обязательны по лицензии — прячем в маленькую кнопку «i»
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap' }), 'bottom-left');
     map.on('load', () => { tidyLabels(); $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
-    GYMS.forEach(g => {
+    addMarkers();
+    renderGymList();
+    if (cityView) cityPins(cityView.pts, cityView.center);
+  }
+  function addMarkers() {
+    Object.values(markers).forEach(m => m.remove()); markers = {};
+    GYMS.filter(g => g.lat != null).forEach(g => {
       const el = document.createElement('button');
       el.className = 'pin' + (profile?.gym === g.id ? ' mine' : hasPool(g) ? ' pool' : ''); el.dataset.id = g.id; el.title = g.name;
       el.innerHTML = `<span>${NUM[g.id]}</span>`;
       el.addEventListener('click', ev => { ev.stopPropagation(); openGym(g.id); });
       markers[g.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(map);
     });
-    renderGymList();
-    if (cityView) cityPins(cityView.pts, cityView.center);
+  }
+  // смена города: свой список, номера и точки на карте
+  function setCity(c) {
+    pickCity(c); store.set('city', CITY);
+    filter = null; searchQ = ''; $('#gymSearch').value = ''; renderFilters();
+    if (map) { addMarkers(); map.resize(); map.jumpTo({ center: CITY_C[CITY].slice(0, 2), zoom: CITY_C[CITY][2] }); }
+    renderGymList(); fillGymSelects();
+    if ($('#tab-home').classList.contains('active')) renderHome();
   }
   // Залы другого города на той же карте (только открытые данные OSM — данные Google на нашей карте показывать нельзя).
   // pts = [{id, lat, lon}] — номер на карте = номер в списке; null — вернуть Актобе.
@@ -135,7 +159,7 @@
     cityMarkers.forEach(m => m.remove()); cityMarkers = [];
     Object.values(markers).forEach(m => { m.getElement().style.display = pts ? 'none' : ''; });
     map.resize();
-    if (!pts) { map.jumpTo({ center: [57.175, 50.285], zoom: 11.3 }); return; }
+    if (!pts) return;
     pts.forEach((p, i) => {
       const el = document.createElement('button');
       el.className = 'pin' + (profile?.gym === 'g:' + p.id ? ' mine' : ''); el.title = p.name;
@@ -200,21 +224,22 @@
   $('#gymSearch').addEventListener('input', e => { searchQ = e.target.value.trim().toLowerCase(); renderGymList(); });
   $('#gymSort').addEventListener('change', renderGymList);
 
-  const priceLine = g => g.prices.month ? `от ${fmt(g.prices.month)} ₸/мес` : 'цена по запросу';
+  const priceLine = g => g.prices.month ? `от ${fmt(g.prices.month)} ₸/мес` : g.prices.year ? `от ${fmt(g.prices.year)} ₸/год` : 'цена по запросу';
   function renderGymList() {
     const sort = $('#gymSort').value;
     let list = GYMS.filter(gymMatches);
     if (sort === 'cheap') list = list.slice().sort((a, b) => (a.prices.month || 1e9) - (b.prices.month || 1e9));
     if (sort === 'rating') list = list.slice().sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
     $('#gymCount').textContent = `${list.length} из ${GYMS.length} залов`;
+    const off = list.filter(g => g.lat == null).length;
     $('#gymList').classList.add('stagger');
     $('#gymList').innerHTML = list.length ? list.map((g, i) => `
       <button class="gym" data-id="${esc(g.id)}" style="--i:${Math.min(i, 12)}">
-        <span class="num">${NUM[g.id]}</span>
+        <span class="num ${g.lat == null ? 'g' : ''}">${NUM[g.id]}</span>
         <span class="meta"><b>${esc(g.name)}${profile?.gym === g.id ? '<span class="mine-badge">мой</span>' : ''}</b>
           <span>${esc(g.address)}</span>
-          <span class="badges"><i class="price">${priceLine(g)}</i>${hasPool(g) ? '<i>бассейн</i>' : ''}${hasSauna(g) ? '<i>сауна</i>' : ''}${g.eqKnown ? '<i class="ok">тренажёры известны</i>' : ''}</span></span>
-        <span class="rt">★ ${g.rating.toFixed(1)}<small>${g.reviews}</small></span>
+          <span class="badges"><i class="price">${priceLine(g)}</i>${hasPool(g) ? '<i>бассейн</i>' : ''}${hasSauna(g) ? '<i>сауна</i>' : ''}${g.eqKnown ? '<i class="ok">тренажёры известны</i>' : ''}${g.wa ? '<i>WhatsApp</i>' : ''}${g.ig ? '<i>Инстаграм</i>' : ''}</span></span>
+        ${g.rating ? `<span class="rt">★ ${g.rating.toFixed(1)}<small>${g.reviews}</small></span>` : '<span class="rt go">›</span>'}
       </button>`).join('') : '<div class="empty">Ничего не найдено</div>';
     GYMS.forEach(g => { const el = markers[g.id] && markers[g.id].getElement(); if (el) el.classList.toggle('dim', !gymMatches(g)); });
   }
@@ -233,7 +258,7 @@
   };
   const DUMB = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="29" width="48" height="6" rx="3" fill="#9fb3ff"/><rect x="10" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="45" y="18" width="9" height="28" rx="3.5" fill="#2b5cff"/><rect x="4" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/><rect x="54" y="23" width="6" height="18" rx="3" fill="#ff6b2c"/></svg>';
   const WAVE = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#0b8fd0" stroke-width="5" stroke-linecap="round"/><path d="M6 42c6 0 6-5 13-5s7 5 13 5 7-5 13-5 7 5 13 5" fill="none" stroke="#7cc9ee" stroke-width="5" stroke-linecap="round"/></svg>';
-  const TICK = [`${GYMS.length} качалки Актобе`, 'план под твой зал', 'ИИ-тренер', 'питание на бюджет', 'цены и контакты абонементов', 'бассейны и сауны'];
+  const TICK = [`залы: Актобе, Алматы, Астана, Шымкент`, 'план под твой зал', 'ИИ-тренер', 'питание на бюджет', 'цены и контакты абонементов', 'бассейны и сауны'];
   const TIPS = [
     ['Белок в каждый приём пищи', 'Раздели норму белка на 3–5 приёмов по 25–40 г — так он лучше усваивается.'],
     ['Сон — тоже тренировка', '7–9 часов сна дают больше прогресса, чем лишний подход. Мышцы растут во время отдыха.'],
@@ -272,7 +297,7 @@
           : d ? `<button class="btn-w" data-hstart="${plan.indexOf(d)}">Начать: день ${d.day} ${SVG(IC.arrow)}</button>` : ''}<button class="btn-w ghosty" data-go="train">План</button></div>`;
     } else {
       hero = `<small>Начни здесь</small><h2>Найди свой зал</h2>
-        <p>${GYMS.length} качалки Актобе с ценами, контактами и тренажёрами. Выбери свой — и план подстроится под него.</p>
+        <p>${GYMS.length} ${zalW(GYMS.length)} ${CITY_IN[CITY]} с ценами, WhatsApp и Инстаграмом. Выбери свой — и план подстроится под него.</p>
         <button class="btn-w" data-go="map">Открыть карту ${SVG(IC.arrow)}</button>`;
     }
     const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
@@ -339,16 +364,19 @@
     if (g.ig) b.push(`<a class="cbtn ig" href="https://instagram.com/${esc(g.ig)}" target="_blank" rel="noopener">${ICON.ig}<span>Инстаграм</span></a>`);
     if (g.gis) b.push(`<a class="cbtn" href="https://2gis.kz/aktobe/firm/${esc(g.gis)}" target="_blank" rel="noopener">${ICON.map}<span>2GIS</span></a>`);
     else if (g.gmaps) b.push(`<a class="cbtn" href="${esc(g.gmaps)}" target="_blank" rel="noopener">${ICON.map}<span>Google Карты</span></a>`);
+    else b.push(`<a class="cbtn" href="https://2gis.kz/${GIS_CITY[g.city] || 'almaty'}/search/${encodeURIComponent(g.name)}" target="_blank" rel="noopener">${ICON.map}<span>Найти в 2GIS</span></a>`);
+    if (g.lat != null && !g.gis && !g.gmaps) b.push(`<a class="cbtn" href="https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lon}" target="_blank" rel="noopener">${ICON.map}<span>Маршрут</span></a>`);
     return b.length ? `<div class="contacts">${b.join('')}</div>` : '';
   }
+  const GIS_CITY = { 'Актобе': 'aktobe', 'Алматы': 'almaty', 'Астана': 'astana', 'Шымкент': 'shymkent' };
   function priceBlock(g) {
     const p = g.prices;
     if (!p.month && !p.year) return `<div class="prices empty-p"><span>Цены не указаны — спроси у зала в WhatsApp или по телефону.</span></div>`;
     return `<div class="prices">
       ${p.month ? `<div><small>Месяц</small><b>от ${fmt(p.month)} ₸</b></div>` : ''}
       ${p.year ? `<div><small>Год</small><b>от ${fmt(p.year)} ₸</b><em>≈ ${fmt(p.year / 12)} ₸/мес</em></div>` : ''}
-      <div><small>Разовое</small><b>${p.single ? 'можно' : 'нет данных'}</b></div>
-    </div><p class="muted small">Минимальные цены из 2GIS. Скидки студентам, утренние и дневные абонементы — уточняй у зала.</p>`;
+      <div><small>Разовое</small><b>${typeof p.single === 'number' ? fmt(p.single) + ' ₸' : p.single ? 'можно' : 'нет данных'}</b></div>
+    </div><p class="muted small">Минимальные цены${g.src && g.src !== '2GIS' ? ` (источник: ${esc(g.src)})` : ' из 2GIS'}. Скидки, утренние и дневные абонементы — уточняй у зала.</p>`;
   }
   // ссылка «сообщить об ошибке»: WhatsApp владельца (если задан в config.js) или задача на GitHub
   function reportUrl(g) {
@@ -361,7 +389,7 @@
   function openGym(id) {
     if (String(id).startsWith('g:')) { Places.open(id.slice(2)); return; }
     const g = gymById(id); if (!g) return;
-    if (map) map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
+    if (map && g.lat != null && g.city === CITY) map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 14.5), duration: 600 });
     const eq = gymEq(g);
     const u = userEq[g.id] || { add: [], remove: [] };
     const groups = {};
@@ -378,11 +406,13 @@
 
     $('#sheetContent').innerHTML = `
       <h2>${esc(g.name)}</h2>
-      <div class="muted small">${esc(g.vibe)} · <span style="color:var(--warn)">★ ${g.rating.toFixed(1)}</span> · ${g.reviews} отзывов в ${g.src}</div>
+      <div class="muted small">${[esc(g.vibe), g.rating ? `<span style="color:var(--warn)">★ ${g.rating.toFixed(1)}</span> · ${g.reviews} отзывов в ${esc(g.src)}` : ''].filter(Boolean).join(' · ')}</div>
+      ${g.photo ? `<img class="gym-photo" src="${esc(g.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}
       ${contactButtons(g)}
       <div class="kv">
-        <span>${ICON.map}</span><span>${esc(g.address)}</span>
-        <span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg></span><span>${esc(g.hours)}</span>
+        <span>${ICON.map}</span><span>${esc(g.address || 'адрес уточняй у зала')}</span>
+        ${g.hours ? `<span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg></span><span>${esc(g.hours)}</span>` : ''}
         ${g.site ? `<span><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.3 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.4 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.8-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"/></svg></span><a href="${esc(g.site)}" target="_blank" rel="noopener">${esc(g.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}
       </div>
       <h3 class="sec">Абонементы</h3>
@@ -444,8 +474,10 @@
   let planTouched = false;
   function fillGymSelects() {
     const ex = Object.values(Places.extra);
-    const opts = (ex.length ? '<optgroup label="Актобе">' : '') + GYMS.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') +
-      (ex.length ? '</optgroup><optgroup label="Другие города">' + ex.map(g => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.city)}</option>`).join('') + '</optgroup>' : '');
+    const cities = [CITY, ...Object.keys(CITY_C).filter(c => c !== CITY)];
+    const opts = cities.map(c => `<optgroup label="${c}">` + ALL.filter(g => g.city === c).sort((a, b) => (NUM[a.id] || 999) - (NUM[b.id] || 999) || a.name.localeCompare(b.name))
+      .map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') + '</optgroup>').join('') +
+      (ex.length ? '<optgroup label="Сохранённые">' + ex.map(g => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.city)}</option>`).join('') + '</optgroup>' : '');
     const pg = $('#planGym'), cur = pg.value;
     pg.innerHTML = opts; pg.value = (planTouched && cur) || profile?.gym || cur || GYMS[0].id;
     if (!pg.value) pg.value = GYMS[0].id;
@@ -985,6 +1017,7 @@
     onGymsChange: () => { fillGymSelects(); fillProfileForm(); if ($('#tab-home').classList.contains('active')) renderHome(); if ($('#tab-train').classList.contains('active')) renderPlan(); },
     planFor: id => { closeSheet(); fillGymSelects(); $('#planGym').value = id; planTouched = true; showTab('train'); },
     onHomeCity: () => { initMap(); cityPins(null); setTimeout(() => map && map.resize(), 50); renderGymList(); },
+    onCity: c => { if (c !== CITY) setCity(c); }, curCity: () => CITY,
     cityPins: (pts, c) => { if ($('#tab-map').classList.contains('active')) initMap(); cityPins(pts, c); }, flyToCityPin });
   Log.init({ store, esc, fmt, today, toast, getProfile: () => profile,
     saveWeight: kg => { if (profile) { profile.weight = kg; store.set('profile', profile); fillProfileForm(); renderProfileOut(); } },
