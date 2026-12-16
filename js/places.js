@@ -1,6 +1,7 @@
 // Залы других городов Казахстана — из Google Places через наш сервер (server/worker.js: /places, /place).
 // Правила Google: эти данные нельзя показывать на карте не от Google и нельзя хранить,
 // поэтому здесь только список с пометкой «Google Maps», а на устройстве сохраняется лишь id выбранного зала.
+// Пока ключ Google не подключён, показываются залы из OpenStreetMap (data/osm-gyms.js, id начинается с «o»).
 (function () {
   let A = null; // helpers из app.js
   const $ = s => document.querySelector(s);
@@ -16,8 +17,12 @@
     ['Конаев', 43.867, 77.067, 0.07], ['Сатпаев', 47.9, 67.533, 0.06],
   ];
   const HOME = 'Актобе';
+  const zal = n => (n % 10 === 1 && n % 100 !== 11) ? 'зал' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'зала' : 'залов';
   const endpoint = () => ((window.SHYMYR_CONFIG || {}).aiEndpoint || '').replace(/\/+$/, '');
   const enabled = () => !!endpoint();
+  const OSM = window.OSM_GYMS || [];
+  const osmById = id => OSM.find(o => o.id === id);
+  const isOsm = id => /^o[nwr]\d+$/.test(id);
 
   async function call(path, body) {
     const r = await fetch(endpoint() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -33,7 +38,7 @@
   const keepNames = () => { try { sessionStorage.setItem('fitora_gnames', JSON.stringify(names)); } catch {} };
   const saved = () => A.store.get('gplaces', {}); // { placeId: { city } }
   function asGym(pid, city) {
-    const n = names[pid];
+    const n = names[pid] || osmById(pid);
     return { id: 'g:' + pid, pid, city, name: n ? n.name : 'Мой зал', address: n ? n.address : '', src: 'Google', rating: 0, reviews: 0,
       eq: [], eqKnown: false, prices: {}, services: [], pool: '', hours: '', vibe: '', google: true };
   }
@@ -43,7 +48,7 @@
     return extra['g:' + pid];
   }
   async function ensureNames() {
-    const s = saved(), todo = Object.keys(s).filter(pid => !names[pid]);
+    const s = saved(), todo = Object.keys(s).filter(pid => !names[pid] && !isOsm(pid));
     Object.keys(s).forEach(pid => { extra['g:' + pid] = asGym(pid, s[pid].city); });
     if (!todo.length || !enabled()) return;
     await Promise.all(todo.map(pid => call('/place', { id: pid, lite: true }).then(p => { names[pid] = { name: p.name, address: p.address }; }).catch(() => {})));
@@ -53,7 +58,9 @@
   }
 
   // ---------- список города ----------
-  let city = HOME, list = [], next = null, loading = false, q = '', err = '';
+  let city = HOME, list = [], next = null, loading = false, q = '', err = '', source = 'google';
+  let googleOff = false; // сервер ответил, что ключа Google нет — дальше сразу OSM
+  function useOsm(c) { source = 'osm'; list = OSM.filter(o => o.city === c); next = null; err = list.length ? '' : 'В этом городе пока нет залов в открытых данных. Скоро подключим полный список.'; }
   const cityOf = n => CITIES.find(c => c[0] === n);
   function setCity(n) {
     city = cityOf(n) ? n : HOME; A.store.set('city', city);
@@ -64,15 +71,20 @@
   }
   async function load(more) {
     if (loading) return;
-    if (!enabled()) { err = 'Сервер не подключён'; render(); return; }
-    const c = cityOf(city); loading = true; render();
+    const c = cityOf(city);
+    if (!enabled() || googleOff) { useOsm(c[0]); render(); return; }
+    loading = true; render();
     try {
       const j = await call('/places', { city: c[0], lat: c[1], lon: c[2], r: c[3], pageToken: more ? next : undefined });
       if (c[0] !== city) return;
+      if (!Array.isArray(j.places)) { googleOff = true; useOsm(c[0]); return; } // старая версия сервера без /places
+      source = 'google';
       const seen = new Set(list.map(p => p.id));
-      list = list.concat((j.places || []).filter(p => !seen.has(p.id))); next = j.next || null; err = '';
+      list = list.concat(j.places.filter(p => !seen.has(p.id))); next = j.next || null; err = '';
     } catch (e) {
-      err = String(e.message) === 'no-key' ? 'Залы других городов скоро появятся — подключаем данные.' : 'Не удалось загрузить залы. Проверь интернет и попробуй ещё раз.';
+      if (String(e.message) === 'no-key') googleOff = true;
+      if (!more) useOsm(c[0]); // без Google — открытые данные
+      else err = 'Не удалось загрузить залы. Проверь интернет и попробуй ещё раз.';
     } finally { loading = false; render(); }
   }
   function render() {
@@ -80,22 +92,49 @@
     const ql = q.toLowerCase(), shown = list.filter(p => !ql || (p.name + ' ' + p.address).toLowerCase().includes(ql));
     const mine = A.getProfile()?.gym;
     box.innerHTML = `
-      <div class="list-head"><span class="muted small">${list.length ? `${shown.length} залов · ${e(city)}` : loading ? 'Загружаю залы…' : ''}</span><span class="gattr">Google Maps</span></div>
+      <div class="list-head"><span class="muted small">${list.length ? `${shown.length} ${zal(shown.length)} · ${e(city)}` : loading ? 'Загружаю залы…' : ''}</span>${source === 'osm' ? '<a class="gattr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' : '<span class="gattr">Google Maps</span>'}</div>
       ${err ? `<div class="empty">${e(err)}${err.startsWith('Не удалось') ? '<br><button class="link" data-gretry>Повторить</button>' : ''}</div>` : ''}
       <div class="gym-list">${shown.map(p => `
         <button class="gym" data-pid="${e(p.id)}">
-          <span class="num g">G</span>
+          <span class="num g">${source === 'osm' ? '•' : 'G'}</span>
           <span class="meta"><b>${e(p.name)}${mine === 'g:' + p.id ? '<span class="mine-badge">мой</span>' : ''}</b><span>${e(p.address)}</span></span>
           <span class="rt go">›</span>
         </button>`).join('')}</div>
       ${!loading && !shown.length && list.length ? '<div class="empty">Ничего не найдено</div>' : ''}
       ${loading && list.length ? '<div class="empty">Загружаю…</div>' : ''}
       ${next && !loading && !q ? '<button class="ghost wide" data-gmore>Показать ещё</button>' : ''}
-      <p class="muted small">Названия, адреса, рейтинг и контакты — из Google Maps. Тренажёры этих залов пока неизвестны: план составляется под типичную качалку.</p>`;
+      <p class="muted small">${source === 'osm' ? 'Пока здесь залы из открытой карты OpenStreetMap — список неполный. Скоро подключим полный. Тренажёры этих залов неизвестны: план составляется под типичную качалку.' : 'Названия, адреса, рейтинг и контакты — из Google Maps. Тренажёры этих залов пока неизвестны: план составляется под типичную качалку.'}</p>`;
   }
 
   // ---------- карточка зала ----------
+  function openOsm(o) {
+    const e = A.esc, mine = A.getProfile()?.gym === 'g:' + o.id;
+    const tel = o.phone.replace(/[^\d+]/g, ''), wa = /^\+?7\s?7/.test(tel) ? tel.replace(/\D/g, '') : '';
+    const ig = o.ig.replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/[/@]/g, '');
+    $('#sheetContent').innerHTML = `
+      <h2>${e(o.name)}</h2>
+      <div class="muted small">${e(o.city)}</div>
+      <div class="contacts">
+        ${wa ? `<a class="cbtn wa" href="https://wa.me/${wa}?text=${encodeURIComponent(`Здравствуйте! Нашёл ваш зал «${o.name}» в приложении Fitora. Подскажите, пожалуйста, какие тренажёры у вас есть и цены на абонементы?`)}" target="_blank" rel="noopener"><span>Спросить в WhatsApp</span></a>` : ''}
+        ${tel ? `<a class="cbtn" href="tel:${e(tel)}"><span>Позвонить</span></a>` : ''}
+        ${ig ? `<a class="cbtn ig" href="https://instagram.com/${e(ig)}" target="_blank" rel="noopener"><span>Инстаграм</span></a>` : ''}
+        <a class="cbtn" href="https://2gis.kz/search/${encodeURIComponent(o.name + ' ' + o.city)}" target="_blank" rel="noopener"><span>Найти в 2GIS</span></a>
+        <a class="cbtn" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lon}" target="_blank" rel="noopener"><span>Маршрут</span></a>
+      </div>
+      <div class="kv gkv">${o.address ? `<b>Адрес</b><span>${e(o.address)}</span>` : ''}
+        ${o.hours ? `<b>Часы</b><span>${e(o.hours)}</span>` : ''}
+        ${o.site ? `<b>Сайт</b><a href="${e(o.site)}" target="_blank" rel="noopener">${e(o.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}
+      </div>
+      <p class="note">Цены и тренажёры этого зала пока неизвестны. План будет под типичную качалку — уточни у зала, что у них есть.</p>
+      <div class="row gacts">
+        <button class="primary" data-gplan="${e(o.id)}">План для этого зала</button>
+        <button class="ghost" data-gmine="${e(o.id)}">${mine ? 'Это мой зал ✓' : 'Это мой зал'}</button>
+      </div>
+      <p class="gattr">Данные: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© участники OpenStreetMap</a></p>`;
+    $('#sheet').hidden = false; $('#sheet').dataset.mode = 'gplace';
+  }
   async function open(pid) {
+    if (isOsm(pid)) { const o = osmById(pid); if (o) openOsm(o); return; }
     const e = A.esc, c = $('#sheetContent');
     const base = list.find(p => p.id === pid) || names[pid] || {};
     c.innerHTML = `<h2>${e(base.name || 'Зал')}</h2><div class="muted small">${e(base.address || '')}</div><div class="empty">Загружаю…</div>`;
@@ -139,7 +178,7 @@
       const pl = ev.target.closest('#sheetContent [data-gplan]'), mi = ev.target.closest('#sheetContent [data-gmine]');
       if (!pl && !mi) return;
       const pid = (pl || mi).dataset.gplan || (pl || mi).dataset.gmine;
-      const g = remember(pid, city);
+      const g = remember(pid, osmById(pid)?.city || city);
       if (mi) { A.setMyGym(g.id); A.toast('Сохранил: ' + g.name); open(pid); render(); }
       else { A.onGymsChange(); A.planFor(g.id); }
     });
