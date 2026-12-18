@@ -99,6 +99,7 @@ window.FOODS = [
   { id: 'salad_veg', name: 'Салат овощной с маслом', cat: 'dish', img: 'Green salad', kcal: 70, p: 1.2, f: 5, c: 4.5, pack: 200, price: 900, portion: 200, meal: 'd', where: 'столовые' },
   { id: 'omelette', name: 'Омлет из 3 яиц', cat: 'dish', img: 'Shallow pan of food', kcal: 155, p: 11, f: 12, c: 1.5, pack: 200, price: 900, portion: 200, meal: 'd', al: ['egg', 'milk'], where: 'дома, кафе' },
   { id: 'syrniki', name: 'Сырники', cat: 'dish', img: 'Pancakes', kcal: 220, p: 14, f: 9, c: 20, pack: 200, price: 1300, portion: 200, meal: 'd', al: ['milk', 'egg', 'gluten'], where: 'кафе' },
+  { id: 'pizza', name: 'Пицца', cat: 'dish', img: 'Pizza', kcal: 260, p: 11, f: 10, c: 31, pack: 480, price: 2800, portion: 240, meal: 'd', al: ['gluten', 'milk'], where: 'кафе, доставка' },
 ];
 
 window.FOOD_CATS = {
