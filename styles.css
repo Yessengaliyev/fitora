@@ -255,7 +255,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .chip:hover { border-color: var(--line2); }
 .chip.on { background: var(--text); color: var(--bg2); border-color: var(--text); }
 
-.gym-list { display: grid; gap: 10px; margin-top: 8px; }
+.gym-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
 .gym {
   display: flex; gap: 12px; align-items: center; text-align: left; width: 100%;
   background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--sh1);
