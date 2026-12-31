@@ -1,7 +1,7 @@
 // При обновлении сайта поднимай VERSION
-const VERSION = 'fitora-v22';
+const VERSION = 'fitora-v23';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo-mark.svg', 'config.js',
-  'data/gyms.js', 'data/foods.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/i18n.js', 'js/sync.js', 'js/auth.js', 'data/gyms-kz.js', 'js/places.js', 'js/log.js', 'js/app.js',
+  'data/gyms.js', 'data/foods.js', 'data/recipes.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/i18n.js', 'js/sync.js', 'js/auth.js', 'data/gyms-kz.js', 'js/places.js', 'js/log.js', 'js/attach.js', 'js/kitchen.js', 'js/app.js',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js'];
 self.addEventListener('install', e => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.hostname === 'accounts.google.com') return;
   // картинки продуктов — сначала кэш; карта — сначала сеть, без сети — кэш
-  if (url.hostname === 'cdn.jsdelivr.net' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com') {
+  if ((url.origin === location.origin && url.pathname.includes('/img/food/')) || url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com') {
     e.respondWith(caches.open(VERSION + '-ext').then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
     return;
   }

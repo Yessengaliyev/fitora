@@ -1,6 +1,7 @@
 // ИИ-тренер Fitora. Отвечает по тренировкам, питанию и восстановлению с учётом профиля и зала.
 // Работает прямо в браузере на встроенной базе знаний. Если в config.js указан aiEndpoint —
 // сначала спрашивает нейросеть на сервере, а встроенная база остаётся запасным вариантом.
+// Тот же сервер отвечает и за нутрициолога («Кухня», js/kitchen.js): role: 'coach' | 'chef'.
 (function () {
   const has = (s, re) => re.test(s);
 
@@ -40,7 +41,8 @@
   function planReply(s, ctx) {
     const r = parsePlanRequest(s, ctx);
     const g = ctx.gym;
-    const plan = ctx.buildPlan({ ...r, gym: g });
+    r.v = ctx.nextV; // каждая новая программа в чате — другой вариант
+    const plan = ctx.buildPlan(r);
     const G = Workout.GOALS[r.goal];
     const lvl = { beginner: 'новичок', mid: 'средний уровень', pro: 'опытный' }[r.level];
     const out = [
@@ -108,43 +110,67 @@
     return FALLBACK;
   }
 
-  // Нейросеть на своём сервере (если настроена в config.js). Ошибка — отвечаем сами.
-  async function remoteReply(text, ctx, history) {
-    const cfg = window.SHYMYR_CONFIG || {};
-    if (!cfg.aiEndpoint) return null;
+  const endpoint = (path = '') => { const e = (window.SHYMYR_CONFIG || {}).aiEndpoint; return e ? e.replace(/\/?$/, '/') + path : ''; };
+  // Версия сервера: 2 — понимает фото, PDF, роль нутрициолога и правку плана. Спрашиваем один раз.
+  let verP = null;
+  const version = () => verP || (verP = !endpoint() ? Promise.resolve(0) : fetch(endpoint(), { signal: AbortSignal.timeout(8000) })
+    .then(r => (r.ok ? r.json() : null)).then(j => (j && j.ok ? +j.v || 1 : 0)).catch(() => { verP = null; return 0; }));
+  async function post(path, body, ms = 60000) {
+    if (!endpoint()) return null;
     try {
-      const r = await fetch(cfg.aiEndpoint, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.concat([{ role: 'user', content: text }]), profile: ctx.profile, gym: ctx.gym && { name: ctx.gym.name, eq: ctx.gym.eq } }),
-      });
-      if (!r.ok) return null;
-      const j = await r.json();
-      return j.reply ? [{ t: 'text', v: j.reply }] : null;
-    } catch { return null; }
-  }
-
-  // распознавание еды по фото: сервер возвращает {items:[{id, grams}], comment}
-  async function recognize(b64, foods) {
-    const cfg = window.SHYMYR_CONFIG || {};
-    if (!cfg.aiEndpoint) return null;
-    try {
-      const r = await fetch(cfg.aiEndpoint.replace(/\/?$/, '/') + 'food', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: b64, foods }),
-      });
+      const r = await fetch(endpoint(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
       return r.ok ? await r.json() : null;
     } catch { return null; }
   }
 
+  // Общий вопрос нейросети. files: [{kind:'image'|'pdf'|'text', type, data, name}]; возвращает текст ответа или null
+  async function askAI({ role = 'coach', text, history = [], files = [], profile = null, gym = null, note = '', old = '' }) {
+    const v = await version(); if (!v && !endpoint()) return null;
+    const docs = files.filter(f => f.kind === 'text'), bin = files.filter(f => f.kind !== 'text');
+    const room = v >= 2 ? 11000 : Math.max(0, 1900 - old.length - text.length);
+    const each = docs.length ? Math.floor(room / docs.length) : 0;
+    const body = [v >= 2 ? '' : old, text || 'Посмотри, что я приложил, и скажи, что важно.', ...docs.map(d => `Файл «${d.name}»:\n${d.data.slice(0, each)}`)].filter(Boolean).join('\n\n');
+    const j = await post('', {
+      messages: history.concat([{ role: 'user', content: body }]), profile, gym: gym && { name: gym.name, eq: gym.eq },
+      ...(v >= 2 ? { role, note, files: bin.map(({ kind, type, data }) => ({ kind, type, data })) } : {}),
+    });
+    return j && j.reply ? j.reply : null;
+  }
+
+  // распознавание еды по фото: сервер возвращает {items:[{id, grams}], comment}
+  const recognize = (b64, foods) => post('food', { image: b64, foods });
+
+  // Старый сервер не видит фото в чате, но умеет узнавать еду — отвечаем хотя бы про неё
+  async function photoReply(img) {
+    const foods = window.FOODS || [], res = await recognize(img.data, foods.map(f => ({ id: f.id, name: f.name })));
+    const xs = ((res && res.items) || []).map(x => ({ f: foods.find(f => f.id === x.id), g: Math.round(x.grams) })).filter(x => x.f);
+    if (!xs.length) return null;
+    const sum = k => Math.round(xs.reduce((a, x) => a + x.f[k] * x.g / 100, 0));
+    return [{ t: 'text', v: `На фото вижу: ${xs.map(x => `${x.f.name.toLowerCase()} (~${x.g} г)`).join(', ')}.` },
+      { t: 'text', v: `Примерно **${sum('kcal')} ккал**, белки ${sum('p')} г, жиры ${sum('f')} г, углеводы ${sum('c')} г. Граммы оценил на глаз.` },
+      { t: 'eat', items: xs.map(x => ({ id: x.f.id, g: x.g })), label: 'Записать в «Мой день»' }];
+  }
+  const CANT_SEE = [{ t: 'text', v: 'Не смог рассмотреть вложение: сервер ИИ сейчас не отвечает или ещё не умеет открывать такие файлы. Напиши вопрос словами — отвечу.' }];
+
   window.Coach = {
     canSee: () => !!(window.SHYMYR_CONFIG || {}).aiEndpoint,
-    recognize,
+    recognize, version, askAI, photoReply, CANT_SEE,
+    // правка плана нейросетью: {days, comment} или null
+    plan: async body => { if ((await version()) < 2) return null; const j = await post('plan', body); return j && Array.isArray(j.days) && j.days.length ? j : null; },
     // план тренировки всегда строим локально (он зависит от тренажёров зала)
-    reply: async (text, ctx, history = []) => {
+    reply: async (text, ctx, history = [], files = []) => {
+      if (files.length) {
+        const pic = files.find(f => f.kind === 'image'), v = await version();
+        if (v < 2 && files.some(f => f.kind !== 'text')) return (pic && await photoReply(pic)) || CANT_SEE;
+        const a = await askAI({ text, history, files, profile: ctx.profile, gym: ctx.gym });
+        return a ? [{ t: 'text', v: a }] : (pic && await photoReply(pic)) || CANT_SEE;
+      }
       const local = localReply(text, ctx);
       if (local.some(b => b.t === 'plan')) return local;
-      return (await remoteReply(text, ctx, history)) || local;
+      const a = await askAI({ text, history, profile: ctx.profile, gym: ctx.gym });
+      const out = a ? [{ t: 'text', v: a }] : local;
+      return /рецепт|пригото|блюд|что поесть|сготов/i.test(text) ? out.concat([{ t: 'action', v: 'kitchen', q: text, label: 'Спросить нутрициолога' }]) : out;
     },
-    SUGGEST: ['Составь программу на 3 дня', 'Фулбоди или сплит?', 'Сплит на 4 дня на массу', 'Сколько мне есть белка?', 'Что есть до тренировки?', 'Креатин — пить?', 'Бассейн и сауна для восстановления'],
+    SUGGEST: ['Составь программу на 3 дня', 'Поменяй упражнения в моём плане', 'Фулбоди или сплит?', 'Сплит на 4 дня на массу', 'Сколько мне есть белка?', 'Что есть до тренировки?', 'Креатин — пить?', 'Бассейн и сауна для восстановления'],
   };
 })();

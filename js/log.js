@@ -176,7 +176,7 @@
     if (bar) { bar.hidden = !(left > 0); if (left > 0) $('#wkRestT').textContent = mmss(left); }
     const p = $('#wkPill');
     if (p && !p.hidden) p.innerHTML = left > 0 ? `<span class="dot"></span>Отдых ${mmss(left)} · открыть` : `<span class="dot"></span>Тренировка ${mmss((Date.now() - S.start) / 1000)} · открыть`;
-    if (S.restEnd && left <= 0 && !S.beeped) { S.beeped = true; S.restEnd = 0; save(); beep(); A.toast('Отдых закончился — следующий подход 💪'); }
+    if (S.restEnd && left <= 0 && !S.beeped) { S.beeped = true; S.restEnd = 0; save(); beep(); A.toast('Отдых закончился — следующий подход'); }
   }
 
   function end() {
@@ -197,9 +197,9 @@
     end();
     const e = A.esc;
     $('#sheetContent').innerHTML = `
-      <div class="wk-done"><div class="big">🎉</div><h2>Тренировка записана</h2>
+      <div class="wk-done"><h2>Тренировка записана</h2>
       <div class="wk-sum"><div><b>${mmss(w.dur)}</b><small>время</small></div><div><b>${nSets}</b><small>подходов</small></div><div><b>${A.fmt(tonnage)}</b><small>кг поднято</small></div></div>
-      ${prs.length ? `<h3>Новые рекорды 🏆</h3>${prs.map(p => `<div class="pr"><b>${e(p.name)}</b><span>${kg(p.s.w)} кг × ${p.s.r} <em>было ${kg(p.old.w)} × ${p.old.r}</em></span></div>`).join('')}` : ''}
+      ${prs.length ? `<h3>Новые рекорды</h3>${prs.map(p => `<div class="pr"><b>${e(p.name)}</b><span>${kg(p.s.w)} кг × ${p.s.r} <em>было ${kg(p.old.w)} × ${p.old.r}</em></span></div>`).join('')}` : ''}
       <p class="muted small">${week().done >= week().target ? 'План на неделю выполнен — отличная работа!' : `На этой неделе: ${week().done} из ${week().target}. В следующий раз подскажу, какой вес взять.`}</p>
       <button class="primary wide" data-close>Готово</button></div>`;
     $('#sheet').hidden = false;
@@ -247,7 +247,7 @@
       <div class="card prog">
         <div class="prog-row">
           <div><small>Эта неделя</small><b>${wk.done} <em>из ${wk.target}</em></b><div class="wdots">${dots}</div></div>
-          <div><small>Недель подряд</small><b>${wk.streak ? '🔥 ' + wk.streak : '0'}</b></div>
+          <div><small>Недель подряд</small><b>${wk.streak || 0}</b></div>
           <div><small>Всего</small><b>${ws.length} <em>трен.</em></b></div>
         </div>
         ${S ? `<button class="primary wide" data-log="resume">Продолжить тренировку</button>` : !ws.length ? `<p class="muted small" style="margin:10px 0 0">Открой «План» и нажми «Начать тренировку» — здесь появятся твои веса, рекорды и серия.</p><button class="ghost wide" data-go="train">Открыть план</button>` : ''}

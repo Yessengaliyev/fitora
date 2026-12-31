@@ -14,7 +14,11 @@
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(P) && !SKIP.has(k.slice(P.length))) data[k.slice(P.length)] = localStorage.getItem(k);
+      if (k && k.startsWith(P) && !SKIP.has(k.slice(P.length))) {
+        // картинки из чатов остаются только на этом устройстве
+        const n = k.slice(P.length), v = localStorage.getItem(k);
+        data[n] = n === 'chat' || n === 'kitchen' ? v.replace(/,"thumb":"[^"]*"/g, '') : v;
+      }
     }
     return data;
   }

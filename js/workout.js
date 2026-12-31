@@ -79,7 +79,33 @@
     step_up:       { n: 'Зашагивания на скамью с гантелями', m: 'Ноги, ягодицы', req: [['dumbbells', 'bench']] },
     glute_bridge:  { n: 'Ягодичный мостик на полу', m: 'Ягодицы', req: [[]] },
     rear_machine:  { n: 'Обратная бабочка', m: 'Задняя дельта', req: [['pec_deck']] },
+    // ещё варианты — для других версий плана и замен
+    squat_front:   { n: 'Фронтальный присед', m: 'Ноги', req: [['barbell', 'squat_rack']] },
+    squat_sumo:    { n: 'Присед сумо с гантелью', m: 'Ноги, ягодицы', req: [['dumbbells'], ['kettlebell']] },
+    deadlift_sumo: { n: 'Становая тяга сумо', m: 'Ноги, спина', req: [['barbell']] },
+    rdl_single:    { n: 'Румынская тяга на одной ноге', m: 'Задняя поверхность бедра', req: [['dumbbells'], ['kettlebell']] },
+    walk_lunge:    { n: 'Выпады в ходьбе', m: 'Ноги, ягодицы', req: [['dumbbells'], []] },
+    press_floor:   { n: 'Жим гантелей с пола', m: 'Грудь, трицепс', req: [['dumbbells']] },
+    fly_low:       { n: 'Сведение рук снизу вверх на блоке', m: 'Грудь (верх)', req: [['cable_crossover'], ['functional_rig']] },
+    chinups:       { n: 'Подтягивания обратным хватом', m: 'Спина, бицепс', req: [['pullup_bar'], ['functional_rig']] },
+    lat_close:     { n: 'Тяга верхнего блока узким хватом', m: 'Спина', req: [['lat_pulldown'], ['cable_crossover']] },
+    pullover:      { n: 'Пуловер на блоке стоя', m: 'Спина', req: [['cable_crossover'], ['lat_pulldown']] },
+    row_chest:     { n: 'Тяга гантелей лёжа на наклонной', m: 'Спина', req: [['dumbbells', 'incline_bench']] },
+    ohp_arnold:    { n: 'Жим Арнольда', m: 'Плечи', req: [['dumbbells', 'incline_bench'], ['dumbbells', 'bench']] },
+    lateral_mach:  { n: 'Махи в тренажёре', m: 'Плечи (средняя дельта)', req: [['machines']] },
+    rear_cable:    { n: 'Обратные разведения на блоке', m: 'Задняя дельта', req: [['cable_crossover']] },
+    curl_incline:  { n: 'Сгибания на наклонной скамье', m: 'Бицепс', req: [['dumbbells', 'incline_bench']] },
+    curl_rope:     { n: 'Молотки с канатом на блоке', m: 'Бицепс, предплечья', req: [['cable_crossover'], ['seated_row']] },
+    ext_rope:      { n: 'Разгибание каната из-за головы', m: 'Трицепс', req: [['cable_crossover'], ['functional_rig']] },
+    pull_through:  { n: 'Тяга каната между ног', m: 'Ягодицы', req: [['cable_crossover']] },
+    side_plank:    { n: 'Боковая планка', m: 'Кор', req: [[]] },
+    dead_bug:      { n: 'Мёртвый жук', m: 'Кор', req: [[]] },
+    bicycle:       { n: 'Скручивания «велосипед»', m: 'Пресс', req: [[]] },
   };
+  // упражнения на время, а не на повторения
+  const TIMED = { plank: '30–60 с', side_plank: '20–40 с на сторону', bag: '3×2 мин' };
+  // запасные варианты без веса: ставим, только если ничего лучше в зале нет
+  const PLAIN = new Set(['bw_squat', 'pushups', 'superman', 'glute_bridge', 'pike_push', 'bench_dips']);
 
   // Слоты: порядок — от лучшего к запасному
   const SLOT = {
@@ -105,6 +131,17 @@
     core:      ['hanging_raise', 'plank', 'crunch'],
     finisher:  ['bag', 'plank'],
   };
+  // дополнение к слотам: участвует в вариантах 1, 2, 3… и в заменах (вариант 0 остаётся как был)
+  const MORE = {
+    legs: ['squat_front', 'squat_sumo'], legs2: ['squat_front', 'walk_lunge', 'step_up'], hinge: ['deadlift_sumo', 'rdl_single', 'pull_through'],
+    quad_iso: ['walk_lunge', 'step_up'], ham_iso: ['rdl_single', 'pull_through'],
+    chest: ['press_floor', 'dips'], chest2: ['fly_low'], chest_iso: ['fly_low'],
+    back: ['chinups', 'lat_close', 'row_lever'], back2: ['row_chest', 'lat_close', 'pullover'],
+    shoulders: ['ohp_arnold'], lateral: ['lateral_mach'], rear: ['rear_cable'], glutes: ['pull_through', 'squat_sumo'],
+    biceps: ['curl_incline', 'curl_rope'], biceps2: ['curl_rope', 'curl_incline'], triceps: ['ext_rope'],
+    core: ['dead_bug', 'side_plank', 'leg_raise', 'bicycle', 'cable_crunch'], core2: ['bicycle', 'side_plank', 'dead_bug', 'hanging_raise'],
+  };
+  const slotAll = s => SLOT[s].concat(MORE[s] || []);
 
   // Шаблоны дня: слоты по важности. Сколько из них взять — зависит от длительности тренировки.
   const TEMPLATES = {
@@ -177,13 +214,13 @@
     ['core', /пресс|живот|кубик|талии|талия/, 'пресс'],
   ];
   const AVOID = {
-    knee: ['squat_bb', 'squat_smith', 'hack_lever', 'lunges_db', 'bulgarian', 'leg_ext', 'goblet', 'step_up', 'bw_squat'],
-    back: ['deadlift', 'rdl_bb', 'row_bb', 'row_tbar', 'squat_bb', 'ohp_bb', 'kb_swing', 'hyperext', 'superman', 'hanging_raise'],
-    shoulder: ['ohp_bb', 'ohp_db', 'ohp_smith', 'ohp_machine', 'pike_push', 'dips', 'bench_bb', 'incline_bb', 'lateral_db', 'lateral_cable'],
+    knee: ['squat_front', 'squat_sumo', 'walk_lunge', 'squat_bb', 'squat_smith', 'hack_lever', 'lunges_db', 'bulgarian', 'leg_ext', 'goblet', 'step_up', 'bw_squat'],
+    back: ['deadlift_sumo', 'rdl_single', 'squat_front', 'deadlift', 'rdl_bb', 'row_bb', 'row_tbar', 'squat_bb', 'ohp_bb', 'kb_swing', 'hyperext', 'superman', 'hanging_raise'],
+    shoulder: ['ohp_arnold', 'lateral_mach', 'ohp_bb', 'ohp_db', 'ohp_smith', 'ohp_machine', 'pike_push', 'dips', 'bench_bb', 'incline_bb', 'lateral_db', 'lateral_cable'],
   };
   const NO_EX = [
-    [/станов/, ['deadlift'], 'становая тяга'], [/присед/, ['squat_bb', 'squat_smith', 'goblet', 'bw_squat', 'hack_lever'], 'приседания'],
-    [/выпад/, ['lunges_db', 'bulgarian'], 'выпады'], [/подтяг|турник/, ['pullups'], 'подтягивания'], [/брус/, ['dips'], 'брусья'],
+    [/станов/, ['deadlift', 'deadlift_sumo'], 'становая тяга'], [/присед/, ['squat_bb', 'squat_smith', 'goblet', 'bw_squat', 'hack_lever', 'squat_front', 'squat_sumo'], 'приседания'],
+    [/выпад/, ['lunges_db', 'bulgarian', 'walk_lunge'], 'выпады'], [/подтяг|турник/, ['pullups', 'chinups'], 'подтягивания'], [/брус/, ['dips'], 'брусья'],
     [/отжим/, ['pushups', 'dips', 'bench_dips', 'pike_push'], 'отжимания'], [/груш|бокс/, ['bag'], 'груша'],
   ];
   const NO_EQ = [[/штанг/, 'barbell', 'штанга'], [/гантел/, 'dumbbells', 'гантели'], [/смит/, 'smith', 'Смит'], [/гир/, 'kettlebell', 'гири']];
@@ -225,8 +262,21 @@
     core: { add: ['core2'], rel: null },
   };
 
-  // dur — длительность тренировки, мин (45 / 60 / 90); wish — пожелания текстом
-  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner', program = 'auto', dur = 60, wish = '' }) {
+  const PER_SET = { mass: 2, strength: 2.8, cut: 1.5, tone: 1.7 }; // минут на подход вместе с отдыхом
+  const isBase = slot => /^(legs2?|hinge|chest2?|back2?|shoulders)$/.test(slot);
+  const slotNo = Object.fromEntries(Object.keys(SLOT).map((k, i) => [k, i * 5 + 1]));
+  // повторения: в вариантах чередуем схемы, чтобы менялась не только картинка
+  function repsFor(id, slot, g, goal, v) {
+    if (TIMED[id]) return TIMED[id];
+    if (slot && slot.startsWith('core')) return '12–20';
+    if (v && goal === 'mass') { if (v % 3 === 1) return isBase(slot) ? '6–10' : '10–15'; if (v % 3 === 2) return isBase(slot) ? '8–10' : '12–15'; }
+    if (v && goal === 'strength' && !isBase(slot)) return '6–10';
+    return g.reps;
+  }
+
+  // dur — длительность тренировки, мин (45 / 60 / 90); wish — пожелания текстом; v — номер варианта (0 — классический)
+  function buildPlan({ eqList, goal = 'mass', days = 3, level = 'beginner', program = 'auto', dur = 60, wish = '', v = 0 }) {
+    v = Math.max(0, Math.floor(+v || 0));
     const W = parseWish(wish);
     const eq = new Set(eqList.filter(x => !W.noEq.includes(x)));
     const g = GOALS[goal] || GOALS.mass;
@@ -235,7 +285,7 @@
     if (level === 'beginner') sets = Math.max(2, sets - 1);
     const minutes = W.dur || dur;
     // минут на подход вместе с отдыхом; 5 минут — разминка
-    const perSet = { mass: 2, strength: 2.8, cut: 1.5, tone: 1.7 }[goal] || 2;
+    const perSet = PER_SET[goal] || 2;
     const cardioMin = g.cardio && !W.noCardio ? g.cardio : 0;
     const perEx = sets * perSet + 1;
     const perDay = Math.max(4, Math.min(level === 'beginner' ? 6 : 9, Math.round((minutes - 5 - cardioMin) / perEx)));
@@ -252,6 +302,10 @@
     const plan = split.map((tk, i) => {
       const tpl = TEMPLATES[tk];
       let slots = tpl.s.slice();
+      if (v) { // базовые упражнения на месте, второстепенные сдвигаем
+        const head = slots.slice(0, 3), tail = slots.slice(3), k = v % tail.length;
+        slots = head.concat(tail.slice(k), tail.slice(0, k));
+      }
       let extraN = 0;
       for (const fd of focusDays) if (fd.days[i] && extraN < Math.max(1, perDay - 4)) { // базовые упражнения дня не вытесняем
         const add = FOCUS[fd.f].add[(i + extraN) % FOCUS[fd.f].add.length];
@@ -264,18 +318,25 @@
       for (const slot of slots) {
         const options = SLOT[slot];
         // из трёх лучших доступных вариантов берём тот, что реже был на неделе
-        const cand = options.filter(id => !used.has(id) && ok(id)).slice(0, 3);
+        let cand = (v ? slotAll(slot) : options).filter(id => !used.has(id) && ok(id));
+        if (v) {
+          const good = cand.filter(id => !PLAIN.has(id));
+          if (good.length) cand = good;
+          cand = cand.slice(0, 5);
+          const k = cand.length ? (v + slotNo[slot] + i) % cand.length : 0; // вариант сдвигает очередь
+          cand = cand.slice(k).concat(cand.slice(0, k));
+        } else cand = cand.slice(0, 3);
         if (!cand.length) continue;
         const pick = cand.reduce((a, b) => ((week[b] || 0) < (week[a] || 0) ? b : a));
         used.add(pick); week[pick] = (week[pick] || 0) + 1;
         const best = options[0];
         const isCore = slot.startsWith('core') || slot === 'finisher';
         items.push({
-          id: pick, name: EX[pick].n, muscle: EX[pick].m,
+          id: pick, name: EX[pick].n, muscle: EX[pick].m, slot,
           sets: isCore ? 3 : sets,
-          reps: isCore ? (pick === 'plank' ? '30–60 с' : '12–20') : g.reps,
+          reps: isCore ? (TIMED[pick] || '12–20') : repsFor(pick, slot, g, goal, v),
           rest: g.rest,
-          swapped: pick !== best && !available(best, eq) ? EX[best].n : null,
+          swapped: !v && pick !== best && !available(best, eq) ? EX[best].n : null,
           equip: EX[pick].req.find(alt => alt.every(x => eq.has(x))) || [],
         });
       }
@@ -287,5 +348,191 @@
     return plan;
   }
 
-  window.Workout = { EX, GOALS, PROGRAMS, TYPICAL, buildPlan, available, parseWish };
+  // ---------- изменить готовый план ----------
+  const low = t => String(t || '').toLowerCase().replace(/ё/g, 'е');
+  const slotsOf = id => Object.keys(SLOT).filter(s => slotAll(s).includes(id));
+  // чем можно заменить упражнение в этом зале: сначала то же назначение, потом запасные
+  function alts(id, eqList, skip = [], avoid = new Set()) {
+    const eq = new Set(eqList), out = [];
+    for (const s of slotsOf(id)) for (const x of slotAll(s)) if (x !== id && !out.includes(x) && !skip.includes(x) && !avoid.has(x) && available(x, eq)) out.push(x);
+    return out.filter(x => !PLAIN.has(x)).concat(out.filter(x => PLAIN.has(x)));
+  }
+  function item(id, { sets = 3, reps, slot, goal = 'mass', eqList = [] } = {}) {
+    const g = GOALS[goal] || GOALS.mass, eq = new Set(eqList), s = slot || slotsOf(id)[0] || 'core';
+    return { id, name: EX[id].n, muscle: EX[id].m, slot: s, sets, reps: TIMED[id] || (reps && !/с$|с на|мин/.test(reps) ? reps : repsFor(id, s, g, goal, 0)),
+      rest: g.rest, swapped: null, equip: EX[id].req.find(alt => alt.every(x => eq.has(x))) || [] };
+  }
+  const minutesOf = (items, goal, cardio = 0) => Math.round((5 + items.reduce((a, x) => a + x.sets * (PER_SET[goal] || 2) + 1, 0) + cardio) / 5) * 5;
+
+  // поиск упражнения по словам человека: «становую», «жим лёжа», «махи»
+  const STOP = new Set('на для под над или как это мне мой моя что чтобы упражнение упражнения тренировка тренировку тренировке день дня пожалуйста вместо замени поменяй убери добавь удали поставь сделай лежа стоя сидя'.split(' '));
+  const stems = t => low(t).split(/[^a-zа-я0-9]+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, 5));
+  function findEx(text, ids) {
+    const q = new Set(stems(text)), t = low(text);
+    let best = null, bs = 0;
+    for (const id of ids) {
+      const n = stems(EX[id].n), hit = n.filter(w => q.has(w)).length;
+      if (!hit) continue;
+      let sc = hit + hit / n.length;
+      for (const w of ['лежа', 'стоя', 'сидя']) if (t.includes(w)) sc += low(EX[id].n).includes(w) ? .6 : -.2;
+      if (sc > bs + 1e-9) { bs = sc; best = id; }
+    }
+    return best;
+  }
+  const MUS_EX = { glutes: /ягод/i, legs: /ног|квадр|бедр|икр/i, chest: /груд/i, back: /спин|поясн/i, arms: /бицепс(?! бедра)|трицепс/i, shoulders: /плеч|дельт/i, core: /пресс|кор/i };
+  const ORD = [[/перв/, 1], [/втор/, 2], [/трет/, 3], [/четверт/, 4], [/пят/, 5], [/шест/, 6]];
+  const EASY = /полегч|легче|попроще|проще|тяжело|тяжеловат|слишком сложн|сложно(\s|$)|устаю|не вывожу|не успеваю восст/;
+  const HARD = /тяжелее|потяжел|сложнее|посложн|жестч|усиль|мало нагруз|слишком легк|легко(\s|$)/;
+  const SHORT = /короче|покороч|мало времени|меньше времени|побыстре|быстрее|не успеваю/;
+  const LONG = /длинн|дольше|подольше|больше упражнен/;
+  const OTHER = /друг(ие|ое|ой|ую|ая)|замени|поменя|измени|обнови|перемеш|разнообраз|надоел|скучн|нов(ые|ую|ое)/;
+
+  // plan — текущий план, text — просьба. Возвращает новые дни и список того, что поменялось.
+  function edit(plan, text, { eqList, goal = 'mass', day = null } = {}) {
+    const days = plan.map(d => d.items.map(x => ({ ...x }))), log = [], wish = [], opts = {};
+    let cardio = null;
+    const avoid = new Set(), t0 = low(text).replace(/\s+/g, ' ').trim();
+    const usedWeek = () => days.flat().map(x => x.id);
+    const put = (d, i, id) => {
+      const old = days[d][i];
+      days[d][i] = item(id, { sets: old.sets, reps: old.reps, slot: slotsOf(id).includes(old.slot) ? old.slot : undefined, goal, eqList });
+      log.push({ d, a: old.name, b: EX[id].n });
+    };
+    const swap = (d, i, eqs = eqList) => {
+      const c = alts(days[d][i].id, eqs, days[d].map(x => x.id), avoid); if (!c.length) return false;
+      const wk = usedWeek(); put(d, i, c.find(x => !wk.includes(x) && !PLAIN.has(x)) || c[0]); return true;
+    };
+    const drop = (d, i) => { log.push({ d, a: days[d][i].name, b: null }); days[d].splice(i, 1); };
+    const add = (d, id, sets) => {
+      const x = item(id, { sets: sets || (days[d][0] || { sets: 3 }).sets, goal, eqList });
+      const at = days[d].findIndex(y => /^core/.test(y.slot)); // пресс остаётся в конце
+      if (at < 0 || /^core/.test(x.slot)) days[d].push(x); else days[d].splice(at, 0, x);
+      log.push({ d, a: null, b: x.name });
+    };
+    const barred = (ids, eqs) => days.forEach((it, d) => { for (let i = it.length - 1; i >= 0; i--) if (ids(it[i])) { if (!swap(d, i, eqs) && it.length > 3) drop(d, i); } });
+
+    for (const raw of t0.split(/[,.;!?\n]|\sи\s|\sа\s|\sно\s/)) {
+      const cl = raw.trim(); if (!cl) continue;
+      // сколько дней в неделю / какая длительность — это настройки всего плана
+      const nd = cl.match(/([2-6])\s*(?:дн|раз|трениров)/), whole = /недел|на [2-6] дн|сделай [2-6]/.test(cl);
+      if (nd && whole) { opts.days = +nd[1]; continue; }
+      let D = days.map((_, i) => i);
+      const dn = cl.match(/день\s*№?\s*([1-6])/) || cl.match(/([1-6])(?:-?(?:й|ый|ой|ий|ю|ую))?\s*(?:день|дне|дню|трениров)/);
+      const ow = !dn && /ден|дне|трениров/.test(cl) && ORD.find(([re]) => re.test(cl));
+      const only = dn ? +dn[1] : ow ? ow[1] : day != null ? day + 1 : 0;
+      if (only && only <= days.length) D = [only - 1];
+
+      const pain = /болит|болят|болью|боли(\s|$)|боль(\s|$)|травм|грыж|протруз|операц|беречь|берег/.test(cl);
+      if (pain) {
+        const keys = [[/колен/, 'knee'], [/спин|поясниц|грыж|протруз/, 'back'], [/плеч/, 'shoulder']].filter(([re]) => re.test(cl)).map(x => x[1]);
+        if (keys.length) { keys.forEach(k => AVOID[k].forEach(x => avoid.add(x))); barred(x => avoid.has(x.id)); wish.push(cl); }
+        continue;
+      }
+      // «вместо А — Б», «замени А на Б»
+      const two = cl.match(/вместо (.+?) (?:поставь|сделай|дай|хочу|лучше|-|—) ?(.+)/) || cl.match(/(?:замени|поменяй|заменить|поменять) (.+?) на (.+)/);
+      if (two) {
+        const a = findEx(two[1], usedWeek()), pool = Object.keys(EX).filter(x => available(x, new Set(eqList)) && x !== a), b = findEx(two[2], pool);
+        const ghost = a && !b && findEx(two[2], Object.keys(EX));
+        if (ghost) { D.forEach(d => { const i = days[d].findIndex(x => x.id === a); if (i >= 0) swap(d, i); }); log.push({ d: null, t: `«${EX[ghost].n}»: в этом зале нет нужного тренажёра, поставил другое` }); continue; }
+        if (a && b) { D.forEach(d => { const i = days[d].findIndex(x => x.id === a); if (i >= 0 && !days[d].some(x => x.id === b)) put(d, i, b); }); continue; }
+      }
+      const no = /(^|\s)без(\s|$)|не хочу|не люблю|не делаю|не могу|не надо|убери|убрать|удали|нельзя|исключи/.test(cl);
+      if (no) {
+        let hit = false;
+        if (/кардио|бег|дорожк/.test(cl)) { cardio = 0; wish.push('без кардио'); hit = true; }
+        for (const [re, k] of NO_EQ) if (re.test(cl) && !/присед|станов|жим|тяг|выпад/.test(cl)) {
+          const eqs = eqList.filter(x => x !== k); barred(x => !available(x.id, new Set(eqs)), eqs); wish.push(cl); hit = true;
+        }
+        if (!hit) for (const [re, ids] of NO_EX) if (re.test(cl)) { ids.forEach(x => avoid.add(x)); barred(x => ids.includes(x.id)); wish.push(cl); hit = true; }
+        if (!hit) { const a = findEx(cl, usedWeek()); if (a) { D.forEach(d => { const i = days[d].findIndex(x => x.id === a); if (i >= 0) drop(d, i); }); hit = true; } }
+        if (hit) continue;
+      }
+      if (/добав|включи/.test(cl) && /кардио|бег|дорожк/.test(cl)) { cardio = +(cl.match(/(\d{1,2})\s*мин/) || [0, 15])[1]; log.push({ d: null, t: `Кардио ${cardio} мин в конце каждой тренировки` }); continue; }
+      const mus = MUS.filter(([, re]) => re.test(cl)).map(x => x[0]);
+      if (/добав|включи|поставь|хочу делать/.test(cl)) {
+        const id = findEx(cl, Object.keys(EX).filter(x => available(x, new Set(eqList)) && !usedWeek().includes(x)));
+        if (id && !(mus.length && /больше|на\s/.test(cl))) {
+          // без указания дня — туда, где эта мышца уже работает и упражнений меньше
+          const m = Object.keys(MUS_EX).find(k => MUS_EX[k].test(EX[id].m));
+          const d = D.length === 1 ? D[0] : D.slice().sort((a, b) => (m ? +days[b].some(x => MUS_EX[m].test(x.muscle)) - +days[a].some(x => MUS_EX[m].test(x.muscle)) : 0) || days[a].length - days[b].length)[0];
+          add(d, id); continue;
+        }
+      }
+      if (mus.length && /меньше|поменьше|сократи/.test(cl)) {
+        for (const m of mus) D.forEach(d => { const k = days[d].map((x, i) => [x, i]).filter(([x]) => MUS_EX[m].test(x.muscle)); if (k.length > 1) drop(d, k[k.length - 1][1]); else if (k.length && k[0][0].sets > 2) { k[0][0].sets--; log.push({ d, a: k[0][0].name, sets: k[0][0].sets }); } });
+        continue;
+      }
+      if (mus.length && !OTHER.test(cl) && (/больше|добав|акцент|упор|подкач|накач|побольше|усиль|отста/.test(cl) || cl.split(' ').length < 5)) {
+        for (const m of mus) {
+          let n = 0;
+          const order = D.slice().sort((a, b) => days[b].some(x => MUS_EX[m].test(x.muscle)) - days[a].some(x => MUS_EX[m].test(x.muscle)));
+          for (const d of order) {
+            if (n >= Math.min(2, D.length)) break;
+            const wk = usedWeek(), F = FOCUS[m], pool = [...new Set(F.add.concat(F.rel || []).flatMap(slotAll))];
+            const c = pool.filter(x => MUS_EX[m].test(EX[x].m) && !days[d].some(y => y.id === x) && !avoid.has(x) && available(x, new Set(eqList)));
+            const id = c.find(x => !wk.includes(x) && !PLAIN.has(x)) || c.find(x => !PLAIN.has(x)) || c[0];
+            if (id) { add(d, id); n++; }
+          }
+        }
+        continue;
+      }
+      const mins = +(cl.match(/(\d{2,3})\s*мин/) || [])[1] || 0;
+      if (mins >= 30 && mins <= 120 && !only) { opts.dur = mins < 53 ? 45 : mins < 76 ? 60 : 90; continue; }
+      if (SHORT.test(cl) || mins) {
+        for (const d of D) {
+          const now = minutesOf(days[d], goal), goalMin = mins || now - 10;
+          while (days[d].length > 3 && minutesOf(days[d], goal) > goalMin + 4) { const k = days[d].map((x, i) => i).reverse().find(i => i >= 3); drop(d, k); }
+          if (minutesOf(days[d], goal) > goalMin + 9 && days[d].some(x => x.sets > 2)) { days[d].forEach(x => { if (x.sets > 2) x.sets--; }); log.push({ d, t: 'На подход меньше в каждом упражнении' }); }
+        }
+        if (SHORT.test(cl) || log.length) continue;
+      }
+      if (HARD.test(cl) || EASY.test(cl)) {
+        const up = HARD.test(cl) && !/слишком сложн/.test(cl);
+        for (const d of D) {
+          let n = 0; days[d].forEach(x => { if (/^core/.test(x.slot)) return; const s = Math.max(2, Math.min(6, x.sets + (up ? 1 : -1))); if (s !== x.sets) { x.sets = s; n++; } });
+          if (n) log.push({ d, t: up ? 'Плюс подход в основных упражнениях' : 'Минус подход в основных упражнениях' });
+          else if (!up && days[d].length > 4) drop(d, days[d].length - 1);
+        }
+        continue;
+      }
+      if (LONG.test(cl)) {
+        for (const d of D) {
+          const wk = usedWeek(), pool = days[d].filter(x => !/^core/.test(x.slot)).flatMap(x => alts(x.id, eqList, days[d].map(y => y.id), avoid));
+          const id = pool.find(x => !wk.includes(x) && !PLAIN.has(x)) || pool[0]; if (id) add(d, id);
+        }
+        continue;
+      }
+      if (OTHER.test(cl)) {
+        const a = findEx(cl, usedWeek());
+        if (a && !/упражнен/.test(cl)) { D.forEach(d => { const i = days[d].findIndex(x => x.id === a); if (i >= 0) swap(d, i); }); continue; }
+        for (const d of D) for (let i = 0; i < days[d].length; i++) if (!mus.length || mus.some(m => MUS_EX[m].test(days[d][i].muscle))) swap(d, i);
+        continue;
+      }
+    }
+    return { days, log, wish, opts, cardio, ok: !!(log.length || wish.length || opts.days || opts.dur || cardio != null) };
+  }
+
+  // накладываем сохранённые правки на свежий план
+  function apply(plan, edits, { eqList, goal = 'mass' }) {
+    plan.forEach((d, i) => {
+      const it = edits.d && edits.d[i];
+      if (Array.isArray(it) && it.length) {
+        d.items = it.filter(x => EX[x.id]).map(x => item(x.id, { ...x, goal, eqList }));
+        d.min = minutesOf(d.items, goal, edits.cardio != null ? edits.cardio : (d.extra.length ? (GOALS[goal] || {}).cardio || 0 : 0));
+      }
+      if (edits.cardio) d.extra = [`Кардио ${edits.cardio} мин в конце: дорожка, велосипед или быстрая ходьба`];
+      else if (edits.cardio === 0) d.extra = [];
+    });
+    plan.edited = true;
+    return plan;
+  }
+
+  // подходы за неделю по группам мышц
+  const GROUPS = [['Грудь', /груд/i], ['Спина', /спин|поясн/i], ['Ноги', /ног|квадр|бедр|икр/i], ['Ягодицы', /ягод/i], ['Плечи', /плеч|дельт/i], ['Бицепс', /бицепс(?! бедра)/i], ['Трицепс', /трицепс/i], ['Пресс', /пресс|кор/i]];
+  function volume(plan) {
+    const r = GROUPS.map(([n, re]) => [n, plan.reduce((a, d) => a + d.items.reduce((s, x) => { const at = x.muscle.search(re); return s + (at < 0 ? 0 : at === 0 ? x.sets : x.sets / 2); }, 0), 0)]);
+    return r.map(([n, s]) => [n, Math.round(s)]).filter(x => x[1]);
+  }
+
+  window.Workout = { EX, GOALS, PROGRAMS, TYPICAL, buildPlan, available, parseWish, alts, item, edit, apply, volume };
 })();

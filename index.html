@@ -14,7 +14,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;700&display=swap">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -105,14 +104,14 @@
     <section id="tab-ai" class="tab">
       <div class="chat">
         <div class="chat-head">
-          <div class="bot-ava"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></div>
+          <div class="bot-ava"><svg viewBox="0 0 24 24"><path d="M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10"/></svg></div>
           <div><b>ИИ-тренер</b><small id="aiCtx" class="muted"></small></div>
           <button id="aiClear" class="ghost small">Очистить</button>
         </div>
         <div id="chatLog" class="chat-log" aria-live="polite"></div>
         <div id="chatChips" class="chips chat-chips"></div>
         <form id="chatForm" class="chat-form">
-          <input id="chatIn" type="text" placeholder="Спроси про тренировки, питание, восстановление…" autocomplete="off" maxlength="400">
+          <input id="chatIn" type="text" placeholder="Напиши тренеру" autocomplete="off" maxlength="600">
           <button class="primary send" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M3 20.5v-7l9-1.5-9-1.5v-7L22 12z"/></svg></button>
         </form>
       </div>
@@ -122,11 +121,12 @@
     <section id="tab-food" class="tab">
       <div class="wrap">
         <h1>Питание</h1>
-        <div class="seg seg4" id="foodSeg">
+        <div class="subnav" id="foodSeg">
           <button data-v="today" class="on">Мой день</button>
           <button data-v="camera">Добавить еду</button>
-          <button data-v="budget">Меню</button>
+          <button data-v="kitchen">Кухня</button>
           <button data-v="catalog">Продукты</button>
+          <button data-v="budget">Меню</button>
         </div>
 
         <div id="food-today" class="sub on">
@@ -134,7 +134,6 @@
           <div id="todayTargets"></div>
           <div class="row add-row">
             <button class="primary" data-goto="camera">Сфотографировать еду</button>
-            <button class="ghost" data-goto="camera" data-find>Найти продукт</button>
           </div>
           <div id="diaryList"></div>
         </div>
@@ -142,25 +141,14 @@
         <div id="food-camera" class="sub">
           <p class="sub-intro">Сфотографируй тарелку — ИИ узнает блюдо, посчитает калории и сам запишет в «Мой день». Или найди продукт поиском ниже.</p>
           <div class="card cam-card">
-            <label class="cam-drop" for="camIn">
+            <button type="button" class="cam-drop">
               <img id="camPreview" alt="" hidden>
-              <span id="camHint"><svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg><b class="only-touch">Сфотографируй тарелку</b><b class="only-desk">Выбери фото еды</b><small class="only-desk">или перетащи файл сюда, или вставь Ctrl+V</small></span>
-            </label>
-            <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
-            <input id="galIn" type="file" accept="image/*" hidden>
+              <span id="camHint"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>Сфотографируй тарелку</b><small class="only-desk">или перетащи фото сюда, или вставь Ctrl+V</small></span>
+            </button>
             <div class="row cam-btns">
-              <label class="ghost btn-like only-touch" for="camIn">Камера</label>
-              <button type="button" class="ghost only-desk" id="webcamBtn" hidden>Камера ноутбука</button>
-              <label class="ghost btn-like" for="galIn">Из галереи</label>
+              <button type="button" class="primary" id="camBtn">Камера</button>
+              <button type="button" class="ghost" id="galBtn">Из галереи</button>
             </div>
-            <div id="webcamBox" hidden>
-              <video id="webcamVid" autoplay playsinline muted></video>
-              <div class="row cam-btns">
-                <button type="button" class="ghost" id="webcamCancel">Отмена</button>
-                <button type="button" class="primary" id="webcamShot">Снять</button>
-              </div>
-            </div>
-            <p class="note dc-err" id="webcamErr" hidden></p>
           </div>
           <div id="camAi" hidden></div>
           <h2 class="find-h">Найти продукт или блюдо</h2>
@@ -168,12 +156,31 @@
           <div id="camPick" class="pick-list"></div>
         </div>
 
+        <div id="food-kitchen" class="sub">
+          <div class="kit">
+            <div class="kit-head">
+              <div class="bot-ava chef" id="kitAva"></div>
+              <div><b>ИИ-нутрициолог</b><small class="muted">Рецепты с граммами, калориями и ценой</small></div>
+              <button id="kitClear" class="ghost small" hidden>Очистить</button>
+            </div>
+            <div id="kitLog" class="kit-log" aria-live="polite" hidden></div>
+            <form id="kitForm" class="chat-form">
+              <input id="kitIn" type="text" placeholder="Что приготовить?" autocomplete="off" maxlength="600">
+              <button class="primary send" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M3 20.5v-7l9-1.5-9-1.5v-7L22 12z"/></svg></button>
+            </form>
+            <div id="kitChips" class="chips chat-chips"></div>
+          </div>
+          <h2 class="kit-h">Книга рецептов</h2>
+          <div id="kitFilters" class="chips"></div>
+          <div id="kitList" class="rgrid"></div>
+        </div>
+
         <div id="food-catalog" class="sub">
-          <p class="sub-intro">Цены продуктов и сколько в них белка — чтобы покупать выгоднее. Нажми «+», чтобы записать в «Мой день».</p>
+          <p class="sub-intro">Нажми на продукт, чтобы увидеть цену, состав и пользу. «+» записывает в «Мой день».</p>
           <input id="foodSearch" type="search" placeholder="Поиск продукта…" autocomplete="off">
           <div class="chips" id="foodCats"></div>
           <div class="sort-row">
-            <span class="muted small">Сортировка:</span>
+            <span class="muted small" id="foodCount"></span>
             <select id="foodSort">
               <option value="ppt">Белок за 100 ₸</option>
               <option value="p">Больше белка</option>
@@ -241,7 +248,7 @@
     <button data-tab="home" class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>Главная</button>
     <button data-tab="map"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Залы</button>
     <button data-tab="train"><span class="ico"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span>План</button>
-    <button data-tab="ai"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>ИИ-тренер</button>
+    <button data-tab="ai"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Тренер</button>
     <button data-tab="food"><span class="ico"><svg viewBox="0 0 24 24"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1-3.5 3.5-3.5 7v3H17"/></svg></span>Питание</button>
     <button data-tab="me" class="nav-me"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>Профиль</button>
   </nav>
@@ -299,6 +306,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
   <script src="data/gyms.js"></script>
   <script src="data/foods.js"></script>
+  <script src="data/recipes.js"></script>
   <script src="js/workout.js"></script>
   <script src="js/nutrition.js"></script>
   <script src="js/coach.js"></script>
@@ -308,6 +316,8 @@
   <script src="data/gyms-kz.js"></script>
   <script src="js/places.js"></script>
   <script src="js/log.js"></script>
+  <script src="js/attach.js"></script>
+  <script src="js/kitchen.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
