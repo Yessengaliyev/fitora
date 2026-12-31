@@ -1,5 +1,5 @@
 // При обновлении сайта поднимай VERSION
-const VERSION = 'fitora-v23';
+const VERSION = 'fitora-v24';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/logo-mark.svg', 'config.js',
   'data/gyms.js', 'data/foods.js', 'data/recipes.js', 'js/workout.js', 'js/nutrition.js', 'js/coach.js', 'js/i18n.js', 'js/sync.js', 'js/auth.js', 'data/gyms-kz.js', 'js/places.js', 'js/athlete.js', 'js/log.js', 'js/attach.js', 'js/kitchen.js', 'js/app.js',
   'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css',

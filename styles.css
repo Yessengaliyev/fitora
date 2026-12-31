@@ -1023,7 +1023,7 @@ h1 { font-weight: 700; }
 .nav-disc circle, .nav-disc path { transition: fill .3s, stroke .3s; }
 .nav-disc .d1 { fill: var(--pl); stroke: none; } .nav-disc .d2 { fill: none; stroke: #000; stroke-opacity: .2; stroke-width: 2; }
 .nav-disc .d3 { stroke: var(--pi); stroke-width: 3; opacity: .9; } .nav-disc .d4 { stroke: var(--pi); stroke-width: 2; opacity: .45; }
-.side-ath { display: none; }
+.bottom .side-ath { display: none; }
 @keyframes icoLift { 0%, 100% { translate: 0 0; } 40% { translate: 0 -5px; } 70% { translate: 0 1px; } }
 @media (hover: hover) { .bottom [data-tab]:hover:not(.on) .ico svg { animation: icoLift .5s var(--ease); } }
 
