@@ -245,12 +245,14 @@
   </main>
 
   <nav class="bottom" aria-label="Разделы">
-    <button data-tab="home" class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span>Главная</button>
-    <button data-tab="map"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>Залы</button>
-    <button data-tab="train"><span class="ico"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span>План</button>
-    <button data-tab="ai"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Тренер</button>
-    <button data-tab="food"><span class="ico"><svg viewBox="0 0 24 24"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1-3.5 3.5-3.5 7v3H17"/></svg></span>Питание</button>
-    <button data-tab="me" class="nav-me"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>Профиль</button>
+    <span class="nav-disc" aria-hidden="true"><svg viewBox="0 0 48 48"><circle class="d1" cx="24" cy="24" r="24"/><circle class="d2" cx="24" cy="24" r="16.5"/><path class="d3" d="M24 2.8v4M24 41.2v4M2.8 24h4M41.2 24h4"/><path class="d4" d="M9.6 9.6l2.6 2.6M35.8 35.8l2.6 2.6"/></svg></span>
+    <button data-tab="home" class="on"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></span><span class="nt">Главная<small></small></span></button>
+    <button data-tab="map"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span class="nt">Залы<small></small></span></button>
+    <button data-tab="train"><span class="ico"><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span><span class="nt">План<small></small></span></button>
+    <button data-tab="ai"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span><span class="nt">Тренер<small></small></span></button>
+    <button data-tab="food"><span class="ico"><svg viewBox="0 0 24 24"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1-3.5 3.5-3.5 7v3H17"/></svg></span><span class="nt">Питание<small></small></span></button>
+    <button type="button" class="side-ath" id="sideAth" aria-label="Сменить упражнение"><span class="ath"></span><span class="ath-c"><b></b><i></i></span></button>
+    <button data-tab="me" class="nav-me"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span><span class="nt">Профиль<small></small></span></button>
   </nav>
 
   <!-- ЭКРАН ВХОДА -->
@@ -315,6 +317,7 @@
   <script src="js/auth.js"></script>
   <script src="data/gyms-kz.js"></script>
   <script src="js/places.js"></script>
+  <script src="js/athlete.js"></script>
   <script src="js/log.js"></script>
   <script src="js/attach.js"></script>
   <script src="js/kitchen.js"></script>

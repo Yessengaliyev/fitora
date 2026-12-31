@@ -8,7 +8,7 @@
   // --- хранилище ---
   const store = {
     get(k, d) { try { const v = localStorage.getItem('shymyr_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('shymyr_' + k, JSON.stringify(v)); } catch {} window.Sync?.touch(); },
+    set(k, v) { try { localStorage.setItem('shymyr_' + k, JSON.stringify(v)); } catch {} window.Sync?.touch(); store.onSet?.(k); },
   };
   const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const today = () => ymd(new Date());
@@ -73,16 +73,60 @@
   function showTab(name) {
     if (!$('#tab-' + name)) name = 'home';
     $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
-    $$('.bottom button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    $$('.bottom [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     if (name === 'map') { initMap(); setTimeout(() => map && map.resize(), 50); Places.onShow(); }
     if (name === 'train') renderPlan();
     if (name === 'ai') renderChat();
     if (name === 'food') renderToday();
     if (name === 'me') renderAccount();
     if (name === 'home') renderHome();
+    moveDisc(name); renderSide(); side?.play(SIDE_ACT[name]);
     try { sessionStorage.setItem('shymyr_tab', name); } catch {}
   }
-  $$('.bottom button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $$('.bottom [data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---- панель разделов: блин катится к выбранному разделу, под названиями — живые данные ----
+  const DISC = { home: ['#c5352c', '#fff'], map: ['#2456c4', '#fff'], train: ['#dfa322', '#17191d'], ai: ['#2f8f50', '#fff'], food: ['#d9691a', '#fff'], me: ['#c9ced4', '#17191d'] };
+  const SIDE_ACT = { home: 'press', map: 'run', train: 'squat', ai: 'pull', food: 'shake', me: 'flex' };
+  const wideNav = matchMedia('(min-width: 960px)');
+  let side = null, discAt = null, discDeg = 0, tabNow = 'home', sideT = 0;
+  function moveDisc(name = tabNow, jump = false) {
+    tabNow = name;
+    const nav = $('.bottom'), disc = $('.nav-disc'), ico = $(`.bottom [data-tab="${name}"] .ico`), r = ico.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (!r.width) { disc.classList.remove('in'); return; }
+    const x = r.left - n.left + r.width / 2, y = r.top - n.top + r.height / 2, size = disc.offsetWidth;
+    const first = jump || !discAt || !disc.classList.contains('in');
+    if (discAt && !first) discDeg += (x - discAt[0] + y - discAt[1]) / (size / 2) * 57.3; // катится без проскальзывания
+    discAt = [x, y];
+    disc.classList.toggle('jump', first);
+    disc.style.transform = `translate(${x - size / 2}px, ${y - size / 2}px)`;
+    disc.firstElementChild.style.transform = `rotate(${discDeg}deg)`;
+    nav.style.setProperty('--pl', DISC[name][0]); nav.style.setProperty('--pi', DISC[name][1]);
+    if (first) void disc.offsetWidth;
+    disc.classList.add('in');
+  }
+  function renderSide() {
+    if (!wideNav.matches) return;
+    const put = (tab, v) => { const s = $(`.bottom [data-tab="${tab}"] small`); if (s.dataset.v !== v) { s.dataset.v = v; s.textContent = v; } };
+    const g = profile && gymById(profile.gym), po = savedOpts(), wk = Log.week(), t = Nutrition.targets(profile);
+    const eat = (store.get('diary', {})[today()] || []).map(it => ({ ...it, f: foodOf(it) })).filter(x => x.f).reduce((a, x) => a + x.f.kcal * x.g / 100, 0);
+    const plan = g && buildFor(g, po), d = plan && plan[wk.done % plan.length], left = t && Math.round(t.kcal - eat);
+    put('home', `${wk.done} из ${plan ? plan.length : wk.target} на неделе`);
+    put('map', `${CITY}: ${GYMS.length}`);
+    put('train', d ? `День ${d.day} · ~${d.min} мин` : 'собрать за минуту');
+    put('ai', 'план, техника, боль');
+    put('food', t ? (left > 0 ? `ещё ${fmt(left)} ккал` : 'норма на сегодня есть') : 'посчитать норму');
+    put('me', profile?.weight ? `${String(profile.weight).replace('.', ',')} кг` : 'рост, вес, цель');
+    side?.load(wk.done, plan ? plan.length : wk.target);
+  }
+  const sideSoon = () => { clearTimeout(sideT); sideT = setTimeout(renderSide, 80); };
+  function initSide() {
+    const b = $('#sideAth'), n = $('b', b), c = $('i', b);
+    side = Athlete.mount($('.ath', b), { act: SIDE_ACT[tabNow], onStep: (a, k, u) => { if (n.dataset.v !== a) { n.dataset.v = a; n.textContent = Athlete.name(a); } c.textContent = k && u ? `${k} ${u}` : ''; } });
+    b.addEventListener('click', () => side.next());
+    new ResizeObserver(() => { moveDisc(tabNow, true); sideSoon(); }).observe($('.bottom'));
+    renderSide();
+  }
   $('#meBtn').addEventListener('click', () => showTab('me'));
   $('#brandBtn').addEventListener('click', () => showTab('home'));
 
@@ -319,19 +363,24 @@
     const eatK = items.reduce((a, x) => a + x.f.kcal * x.g / 100, 0), eatP = items.reduce((a, x) => a + x.f.p * x.g / 100, 0);
     const po = savedOpts();
     const g = gymById(profile?.gym);
-    let hero;
+    let hero, load = [0, 3];
     const wk = Log.week();
     if (g) {
       const plan = buildFor(g, po), n = plan.length, i = wk.done % n, d = plan[i], names = d.items.map(x => x.name);
-      hero = `<div class="hero-top"><span>${esc(g.name)}</span><b>${Math.min(wk.done, 99)} / ${n}</b></div>
+      const cap = wk.done >= n ? 'Неделя закрыта. Штанга собрана' : wk.done ? `Ещё ${n - wk.done} ${trainW(n - wk.done)} — и штанга собрана` : 'Каждая тренировка добавляет блин на штангу';
+      load = [wk.done, n];
+      hero = `<div class="hero-fig"><button type="button" class="ath" id="heroAth" aria-label="Сменить упражнение"></button>
+          <div><span>${esc(g.name)}</span><b>${Math.min(wk.done, 99)} / ${n}</b><p>${cap}</p></div></div>
+        <div class="hero-wide"><div class="hero-top"><span>${esc(g.name)}</span><b>${Math.min(wk.done, 99)} / ${n}</b></div>
         ${barbell(wk.done, n)}
-        <p class="hero-cap">${wk.done >= n ? 'Неделя закрыта. Штанга собрана' : wk.done ? `Ещё ${n - wk.done} ${trainW(n - wk.done)} — и штанга собрана` : 'Каждая тренировка добавляет блин на штангу'}</p>
+        <p class="hero-cap">${cap}</p></div>
         <div class="hero-next"><small>${wk.days.has(today()) ? 'Следующая тренировка' : 'Сегодня по плану'}</small><h2>День ${d.day}: ${esc(d.title)}</h2>
         <p>${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ` и ещё ${names.length - 3}` : ''} · ~${d.min} мин</p></div>
         <div class="hero-btns">${Log.active() ? `<button class="primary" data-log="resume">Продолжить тренировку</button>`
           : `<button class="primary" data-hstart="${i}">${SVG(IC.play, 'fill')}Начать тренировку</button>`}<button class="ghost" data-go="train">Весь план</button></div>`;
     } else {
-      hero = `${barbell(0, 3)}
+      hero = `<div class="hero-fig solo"><button type="button" class="ath" id="heroAth" aria-label="Сменить упражнение"></button></div>
+        <div class="hero-wide">${barbell(0, 3)}</div>
         <div class="hero-next"><h2>Собери план за минуту</h2>
         <p>Четыре вопроса — и у тебя тренировки под твой зал и норма калорий.</p></div>
         <div class="hero-btns"><button class="primary" data-quick>Начать</button><button class="ghost" data-go="map">Сначала посмотреть залы</button></div>`;
@@ -357,6 +406,7 @@
       ${Log.homeCard()}
       <div class="sec-h"><h2>Популярные залы</h2><button class="link" data-go="map">Все ${GYMS.length}</button></div>
       <div class="plist">${topGyms(6).map(gymRow).join('')}</div>`;
+    const ha = $('#heroAth'), fig = Athlete.mount(ha, { act: 'press', done: load[0], total: load[1] }); ha.addEventListener('click', () => fig.next());
     countUp($('#homeWrap'));
   }
   // Числа «набегают» от 0 до значения
@@ -1374,6 +1424,7 @@
   I18n.init();
   window.addEventListener('langchange', () => { if ($('#tab-home').classList.contains('active')) renderHome(); });
   let startTab = 'home'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'home'; } catch {}
+  store.onSet = sideSoon; initSide();
   showTab(startTab);
   renderGymList();
   if (!Auth.user() && !Auth.isGuest()) showAuth(); else maybeQuick();
