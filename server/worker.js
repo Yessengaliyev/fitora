@@ -23,7 +23,7 @@
 // Список берёт только поля уровня Pro (5000 бесплатных запросов в месяц), рейтинг/телефон/часы —
 // только при открытии карточки (Enterprise, 1000 бесплатных в месяц).
 
-const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'https://fitorakz.com', 'https://www.fitorakz.com', 'http://localhost:5180'];
+const ALLOWED_ORIGINS = ['https://yessengaliyev.github.io', 'http://localhost:5180'];
 
 const COACH_SYSTEM = `Ты — ИИ-тренер приложения Fitora для тренажёрных залов Актобе (Казахстан).
 Отвечай по-русски (если пишут по-казахски — по-казахски), дружелюбно и по делу, коротко: 2–6 предложений или короткий список.

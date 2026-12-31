@@ -11,5 +11,5 @@ window.SHYMYR_CONFIG = {
   aiEndpoint: 'https://fitora-ai.yessengaliyevkarim.workers.dev',
   // Куда приходят сообщения «данные о зале неверные»: номер WhatsApp в формате 77011234567.
   // Пусто — открывается форма задачи на GitHub.
-  reportWhatsApp: '',
+  reportWhatsApp: '77086014380',
 };

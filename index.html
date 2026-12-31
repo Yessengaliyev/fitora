@@ -57,6 +57,7 @@
         </div>
         <div id="gymList" class="gym-list"></div>
         <p class="muted small aktobe-only">Цены, контакты и график — из 2GIS (декабрь 2026). Точный прайс уточняй у зала.</p>
+        <p class="muted small kz-only">Залы собраны из открытых источников: сайты сетей, 2GIS, OpenStreetMap, каталог Zoon. Цены, часы и телефоны могли измениться — позвони перед визитом.</p>
         <div id="gBox"></div>
       </div>
     </section>
@@ -65,8 +66,8 @@
     <section id="tab-train" class="tab">
       <div class="wrap">
         <h1>План тренировки</h1>
-        <p class="muted">Упражнения подбираются под тренажёры выбранного зала.</p>
-        <div class="card">
+        <div id="planTop"></div>
+        <div class="card" id="planSet" hidden>
           <label>Зал<select id="planGym"></select></label>
           <label>Программа<select id="planProgram"></select></label>
           <div class="grid2">
@@ -271,6 +272,18 @@
       <button id="guestBtn" class="auth-guest" type="button">Продолжить без входа</button>
       <p class="muted small auth-note">Продолжая, ты принимаешь <a href="terms.html">условия использования</a> и <a href="privacy.html">политику конфиденциальности</a>.</p>
     </div>
+  </div>
+
+  <!-- БЫСТРЫЙ СТАРТ -->
+  <div id="quick" class="quick-start" role="dialog" aria-modal="true" aria-label="Быстрый старт" hidden>
+    <div class="qz-top">
+      <button id="quickBack" type="button" class="link" aria-label="Назад">← Назад</button>
+      <span id="quickStep" class="muted small"></span>
+      <button id="quickSkip" type="button" class="link">Пропустить</button>
+    </div>
+    <div class="qz-line"><div id="quickBar"></div></div>
+    <div id="quickBody" class="qz-body"></div>
+    <div class="qz-foot"><button id="quickNext" type="button" class="primary wide">Дальше</button><button id="quickHome" type="button" class="ghost wide" hidden>На главную</button></div>
   </div>
 
   <div id="sheet" class="sheet" hidden>

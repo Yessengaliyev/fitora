@@ -87,7 +87,7 @@
   function minimize() {
     $('#wk').hidden = true; document.body.classList.remove('wk-open');
     wake?.release?.(); wake = null;
-    pill();
+    pill(); A.onChange();
   }
   function pill() {
     let p = $('#wkPill');
@@ -182,7 +182,7 @@
   function end() {
     S = null; A.store.set('wsession', null); clearInterval(tick);
     const el = $('#wk'); if (el) el.hidden = true; document.body.classList.remove('wk-open');
-    wake?.release?.(); wake = null; pill();
+    wake?.release?.(); wake = null; pill(); A.onChange();
   }
 
   function finish() {

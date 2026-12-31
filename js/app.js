@@ -23,15 +23,18 @@
   let GYMS = [], NUM = {};
   function pickCity(c) {
     CITY = CITY_C[c] ? c : 'Актобе';
-    GYMS = ALL.filter(g => g.city === CITY).sort((a, b) => popScore(b) - popScore(a) || info(b) - info(a));
+    GYMS = ALL.filter(g => g.city === CITY).sort((a, b) => !!a.old - !!b.old || popScore(b) - popScore(a) || info(b) - info(a)); // непроверенные — в конце
     NUM = Object.fromEntries(GYMS.map((g, i) => [g.id, i + 1]));
+    document.body.classList.toggle('not-aktobe', CITY !== 'Актобе');
   }
   pickCity(CITY);
   const zalW = n => (n % 10 === 1 && n % 100 !== 11) ? 'зал' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'зала' : 'залов';
   let profile = store.get('profile', null);
   let userEq = store.get('userEq', {}); // { gymId: { add:[], remove:[] } }
 
-  const gymById = id => ALL.find(g => g.id === id) || (window.Places && Places.extra[id]) || null;
+  // «Моего зала нет в списке» — план под обычную качалку
+  const TYPICAL_GYM = { id: 'typical', city: '', name: 'Обычный зал', address: '', rating: 0, reviews: 0, src: '', eq: [], eqKnown: false, prices: {}, services: [], pool: '', hours: '', vibe: '' };
+  const gymById = id => id === 'typical' ? TYPICAL_GYM : ALL.find(g => g.id === id) || (window.Places && Places.extra[id]) || null;
   const hasUserEq = g => !!(userEq[g.id] && (userEq[g.id].add.length || userEq[g.id].remove.length));
   function gymEq(g) {
     const u = userEq[g.id] || { add: [], remove: [] };
@@ -127,6 +130,9 @@
     // авторские права OSM обязательны по лицензии — прячем в маленькую кнопку «i»
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '© OpenStreetMap' }), 'bottom-left');
     map.on('load', () => { tidyLabels(); $('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'); });
+    // издалека непроверенные залы — маленькие точки, иначе номера закрывают друг друга
+    const far = () => $('#map').classList.toggle('far', map.getZoom() < 13);
+    map.on('zoom', far); far();
     addMarkers();
     renderGymList();
     if (cityView) cityPins(cityView.pts, cityView.center);
@@ -135,7 +141,7 @@
     Object.values(markers).forEach(m => m.remove()); markers = {};
     GYMS.filter(g => g.lat != null).forEach(g => {
       const el = document.createElement('button');
-      el.className = 'pin' + (profile?.gym === g.id ? ' mine' : hasPool(g) ? ' pool' : ''); el.dataset.id = g.id; el.title = g.name;
+      el.className = 'pin' + (profile?.gym === g.id ? ' mine' : hasPool(g) ? ' pool' : '') + (g.old ? ' old' : ''); el.dataset.id = g.id; el.title = g.name;
       el.innerHTML = `<span>${NUM[g.id]}</span>`;
       el.addEventListener('click', ev => { ev.stopPropagation(); openGym(g.id); });
       markers[g.id] = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([g.lon, g.lat]).addTo(map);
@@ -238,7 +244,7 @@
         <span class="num ${g.lat == null ? 'g' : ''}">${NUM[g.id]}</span>
         <span class="meta"><b>${esc(g.name)}${profile?.gym === g.id ? '<span class="mine-badge">мой</span>' : ''}</b>
           <span>${esc(g.address)}</span>
-          <span class="badges"><i class="price">${priceLine(g)}</i>${hasPool(g) ? '<i>бассейн</i>' : ''}${hasSauna(g) ? '<i>сауна</i>' : ''}${g.eqKnown ? '<i class="ok">тренажёры известны</i>' : ''}${g.wa ? '<i>WhatsApp</i>' : ''}${g.ig ? '<i>Инстаграм</i>' : ''}</span></span>
+          <span class="badges"><i class="price">${priceLine(g)}</i>${hasPool(g) ? '<i>бассейн</i>' : ''}${hasSauna(g) ? '<i>сауна</i>' : ''}${g.eqKnown ? '<i class="ok">тренажёры известны</i>' : ''}${g.wa ? '<i>WhatsApp</i>' : ''}${g.ig ? '<i>Инстаграм</i>' : ''}${g.old ? '<i class="old">не проверен</i>' : ''}</span></span>
         ${g.rating ? `<span class="rt">★ ${g.rating.toFixed(1)}<small>${g.reviews}</small></span>` : '<span class="rt go">›</span>'}
       </button>`).join('') : '<div class="empty">Ничего не найдено</div>';
     GYMS.forEach(g => { const el = markers[g.id] && markers[g.id].getElement(); if (el) el.classList.toggle('dim', !gymMatches(g)); });
@@ -271,7 +277,7 @@
   function gymCard(g, i) {
     const pool = hasPool(g);
     return `<button class="gcard" data-gym="${esc(g.id)}" style="--i:${i}">
-      <span class="gc-top ${pool ? 'pool' : i % 3 === 2 ? 'o' : ''}">${pool ? WAVE : DUMB}<span class="gc-n">№${NUM[g.id]}</span><span class="gc-r">★ ${g.rating.toFixed(1)}</span></span>
+      <span class="gc-top ${pool ? 'pool' : i % 3 === 2 ? 'o' : ''}">${pool ? WAVE : DUMB}<span class="gc-n">№${NUM[g.id]}</span>${g.rating ? `<span class="gc-r">★ ${g.rating.toFixed(1)}</span>` : ''}</span>
       <span class="gc-b"><b>${esc(g.name)}</b><span>${esc(g.address)}</span>
         <span class="badges"><i class="price">${priceLine(g)}</i>${pool ? '<i>бассейн</i>' : hasSauna(g) ? '<i>сауна</i>' : ''}</span></span>
     </button>`;
@@ -296,16 +302,16 @@
         <div class="hero-btns">${Log.active() ? `<button class="btn-w" data-log="resume">Продолжить тренировку ${SVG(IC.arrow)}</button>`
           : d ? `<button class="btn-w" data-hstart="${plan.indexOf(d)}">Начать: день ${d.day} ${SVG(IC.arrow)}</button>` : ''}<button class="btn-w ghosty" data-go="train">План</button></div>`;
     } else {
-      hero = `<small>Начни здесь</small><h2>Найди свой зал</h2>
-        <p>${GYMS.length} ${zalW(GYMS.length)} ${CITY_IN[CITY]} с ценами, WhatsApp и Инстаграмом. Выбери свой — и план подстроится под него.</p>
-        <button class="btn-w" data-go="map">Открыть карту ${SVG(IC.arrow)}</button>`;
+      hero = `<small>Начни здесь</small><h2>План за 4 шага</h2>
+        <p>Ответь на 4 вопроса — получишь тренировки под свой зал и норму калорий.</p>
+        <div class="hero-btns"><button class="btn-w" data-quick>Быстрый старт ${SVG(IC.arrow)}</button><button class="btn-w ghosty" data-go="map">Открыть карту</button></div>`;
     }
     const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
     const stats = t ? `
       <button class="hs" data-go="food"><small>Калории</small><b><span class="count" data-to="${Math.round(eatK)}">0</span> <em>/ ${fmt(t.kcal)}</em></b><div class="ring"><div style="width:${pct(eatK, t.kcal)}%"></div></div></button>
       <button class="hs" data-go="food"><small>Белок, г</small><b><span class="count" data-to="${Math.round(eatP)}">0</span> <em>/ ${fmt(t.protein)}</em></b><div class="ring"><div style="width:${pct(eatP, t.protein)}%;background:var(--energy)"></div></div></button>
       <button class="hs" data-go="train"><small>Тренировок</small><b>${po.days} <em>в нед.</em></b><div class="ring"><div style="width:${pct(po.days, 6)}%;background:var(--ok)"></div></div></button>`
-      : `<button class="hs" data-go="me" style="grid-column:1/-1"><small>Твоя норма калорий и белка</small><b style="font-size:16px">Заполни профиль →</b><div class="ring"><div style="width:8%"></div></div></button>`;
+      : `<button class="hs" data-quick style="grid-column:1/-1"><small>Твоя норма калорий и белка</small><b style="font-size:16px">Заполни профиль →</b><div class="ring"><div style="width:8%"></div></div></button>`;
     const tip = TIPS[new Date().getDate() % TIPS.length];
     $('#homeWrap').innerHTML = `
       <div class="hello"><div><h1>${hi}${u ? ', ' + esc(u.name.split(' ')[0]) : ''}!</h1><p>${date}</p></div></div>
@@ -347,6 +353,7 @@
   $('#homeWrap').addEventListener('submit', e => { Log.onHomeSubmit(e); });
   $('#homeWrap').addEventListener('click', e => {
     if (Log.onHomeClick(e)) return;
+    if (e.target.closest('[data-quick]')) { openQuick(); return; }
     const hs = e.target.closest('[data-hstart]');
     if (hs) { const g = gymById(profile?.gym), po = store.get('planOpts', null) || { goal: 'mass', days: 3, level: 'beginner', program: 'auto' }; Log.start(buildFor(g, po)[+hs.dataset.hstart], { rest: Workout.GOALS[po.goal].rest }); return; }
     const c = e.target.closest('[data-gym]'); if (c) { openGym(c.dataset.gym); return; }
@@ -446,9 +453,10 @@
     if (e.target.closest('[data-close]')) { closeSheet(); return; }
     const mode = $('#sheet').dataset.mode;
     if (mode === 'food') return onFoodSheet(e);
+    if (mode === 'pick') return;
     const id = $('#sheet').dataset.gym, g = gymById(id);
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'plan') { $('#planGym').value = id; closeSheet(); showTab('train'); return; }
+    if (act === 'plan') { $('#planGym').value = id; planTouched = true; closeSheet(); showTab('train'); return; }
     if (act === 'ask') { closeSheet(); $('#planGym').value = id; showTab('ai'); sendChat(`Составь программу под зал ${g.name}`); return; }
     if (act === 'mine') {
       profile = { ...(profile || {}), gym: id }; store.set('profile', profile);
@@ -472,15 +480,21 @@
   // ================= ПЛАН ТРЕНИРОВКИ =================
   $('#planProgram').innerHTML = Object.entries(Workout.PROGRAMS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
   let planTouched = false;
+  // одинаковые названия в одном городе (сети) различаем по адресу
+  const nameKey = g => g.city + '|' + g.name.toLowerCase();
+  const nameCount = ALL.reduce((m, g) => (m[nameKey(g)] = (m[nameKey(g)] || 0) + 1, m), {});
+  const gymLabel = g => nameCount[nameKey(g)] > 1 && g.address ? `${g.name} · ${g.address}` : g.name;
   function fillGymSelects() {
     const ex = Object.values(Places.extra);
     const cities = [CITY, ...Object.keys(CITY_C).filter(c => c !== CITY)];
     const opts = cities.map(c => `<optgroup label="${c}">` + ALL.filter(g => g.city === c).sort((a, b) => (NUM[a.id] || 999) - (NUM[b.id] || 999) || a.name.localeCompare(b.name))
-      .map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('') + '</optgroup>').join('') +
+      .map(g => `<option value="${esc(g.id)}">${esc(gymLabel(g))}</option>`).join('') + '</optgroup>').join('') +
+      '<option value="typical">Моего зала нет в списке</option>' +
       (ex.length ? '<optgroup label="Сохранённые">' + ex.map(g => `<option value="${esc(g.id)}">${esc(g.name)} · ${esc(g.city)}</option>`).join('') + '</optgroup>' : '');
     const pg = $('#planGym'), cur = pg.value;
-    pg.innerHTML = opts; pg.value = (planTouched && cur) || profile?.gym || cur || GYMS[0].id;
-    if (!pg.value) pg.value = GYMS[0].id;
+    // зал не выбран — ничего не подставляем, план попросит выбрать
+    pg.innerHTML = '<option value="">— выбери зал —</option>' + opts; pg.value = (planTouched && cur) || profile?.gym || cur || '';
+    if (pg.selectedIndex < 0) pg.value = '';
     $('#profileGym').innerHTML = '<option value="">— не выбран —</option>' + opts;
     $('#profileGym').value = profile?.gym || '';
   }
@@ -490,32 +504,57 @@
     const G = Workout.GOALS[o.goal];
     const sets = o.level === 'beginner' ? Math.max(2, G.sets - 1) : G.sets;
     const known = g.eqKnown || hasUserEq(g);
-    const head = `<p class="note">${esc(g.name)} · ${esc(Workout.PROGRAMS[o.program].name)} · ${G.name}: ${sets} подхода × ${G.reps}, отдых ${G.rest}.</p>` +
-      (plan.wish.length ? `<div class="card wish-card"><b>Учёл пожелания:</b> ${plan.wish.map(esc).join(' · ')}</div>`
+    const typical = g.id === 'typical';
+    const head = (plan.wish.length ? `<div class="card wish-card"><b>Учёл пожелания:</b> ${plan.wish.map(esc).join(' · ')}</div>`
         : o.wish ? `<div class="card wish-card"><b>Не всё понял в пожеланиях.</b> <span class="muted">Напиши проще (например «больше на руки», «болит спина») или спроси ИИ-тренера ниже.</span></div>` : '') +
-      (known ? '' : `<div class="card warn-card"><b>Тренажёры зала пока неизвестны.</b> <span class="muted">План собран под типичную качалку. Спроси у зала в WhatsApp или отметь тренажёры в карточке зала — план обновится.</span></div>`);
-    const days = plan.map(d => `
-      <div class="day">
-        <div class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр. · ~${d.min} мин</span></div>
-        <button class="primary small start-btn" data-start="${d.day - 1}">${SVG(IC.play)} Начать тренировку</button>
-        ${d.items.map(x => `
+      (known ? '' : typical ? `<div class="card warn-card"><b>План под обычную качалку.</b> <span class="muted">Найдёшь свой зал в списке — выбери его, и упражнения подстроятся.</span></div>`
+        : `<div class="card warn-card"><b>Тренажёры зала пока неизвестны.</b> <span class="muted">План собран под типичную качалку. Спроси у зала в WhatsApp или отметь тренажёры в карточке зала — план обновится.</span></div>`);
+    const dayBody = d => d.items.map(x => `
           <div class="ex">
             <b>${esc(x.name)}</b><span class="sr">${x.sets}×${x.reps}</span>
             <span class="mus">${esc(x.muscle)}</span>
-          </div>`).join('')}
-        ${d.extra.map(t => `<p class="note">+ ${esc(t)}</p>`).join('')}
-      </div>`).join('');
+          </div>`).join('') + d.extra.map(t => `<p class="note">+ ${esc(t)}</p>`).join('');
+    const wk = Log.week(), now = wk.done % plan.length, d0 = plan[now];
+    const label = wk.done >= plan.length ? 'План на неделю выполнен. Дальше' : wk.days.has(today()) ? 'Сегодня уже тренировался. Следующая' : 'Сегодня';
+    const first = `
+      <div class="day today">
+        <small class="day-l">${label}</small>
+        <div class="day-h"><h3>День ${d0.day}: ${d0.title}</h3><span>${d0.items.length} упр. · ~${d0.min} мин</span></div>
+        ${Log.active() ? '<button class="primary wide" data-resume>Продолжить тренировку</button>'
+          : `<button class="primary wide start-main" data-start="${now}">${SVG(IC.play)} Начать тренировку</button>`}
+        ${dayBody(d0)}
+        <p class="note">${G.name}: ${sets} подхода × ${G.reps}, отдых ${G.rest}.</p>
+      </div>`;
+    const rest = plan.filter((_, i) => i !== now).map(d => `
+      <details class="day day-more">
+        <summary class="day-h"><h3>День ${d.day}: ${d.title}</h3><span>${d.items.length} упр. · ~${d.min} мин</span></summary>
+        <button class="primary small start-btn" data-start="${d.day - 1}">${SVG(IC.play)} Начать тренировку</button>
+        ${dayBody(d)}
+      </details>`).join('');
+    const days = first + head + (rest ? `<h2 class="more-h">Остальные дни</h2>` + rest : '');
     const relax = (hasPool(g) || hasSauna(g)) ? `<div class="card relax-card"><b>Отдых в этом зале</b><p class="muted small" style="margin:4px 0 0">${
       [hasPool(g) && 'Бассейн: 20–30 минут спокойного плавания в день отдыха — разгружает спину и суставы.', hasSauna(g) && 'Сауна: после тренировки 2–3 захода по 8–12 минут, пей воду. Перед тренировкой не надо.'].filter(Boolean).join(' ')}</p></div>` : '';
-    return head + days + relax;
+    return days + relax;
   }
 
   function renderPlan() {
-    const g = gymById($('#planGym').value) || GYMS[0];
+    const g = gymById($('#planGym').value);
+    if (!g) { // без зала план не строим — сначала спрашиваем зал
+      lastPlan = null; $('#planTop').innerHTML = ''; $('#planSet').hidden = true;
+      $('#planOut').innerHTML = `<div class="card ask-gym"><span class="qi">${SVG(IC.pin)}</span><h2>Сначала выбери зал</h2>
+        <p class="muted">Упражнения зависят от того, какие тренажёры есть в твоём зале.</p>
+        <button class="primary wide" data-pick>Выбрать зал</button>
+        <button class="ghost wide" data-typical>Моего зала нет в списке</button></div>`;
+      return;
+    }
     const o = { goal: $('#planGoal').value, days: +$('#planDays').value, level: $('#planLevel').value, program: $('#planProgram').value, dur: +$('#planDur').value, wish: $('#planWish').value.trim() };
     store.set('planOpts', o);
     const plan = buildFor(g, o);
     lastPlan = { plan, rest: Workout.GOALS[o.goal].rest };
+    const open = !$('#planSet').hidden;
+    $('#planTop').innerHTML = `<div class="card plan-sum"><div><b>${esc(g.name)}</b><span><i>${esc(Workout.GOALS[o.goal].name)}</i> · <i>${o.days} дн. в неделю</i></span></div>
+      <button type="button" class="ghost small" id="planEdit" aria-expanded="${open}">${open ? 'Готово' : 'Изменить'}</button></div>`;
+    $('#planEdit').onclick = () => { $('#planSet').hidden = !$('#planSet').hidden; renderPlan(); };
     $('#planOut').innerHTML = planHtml(plan, g, o) +
       `<button class="ghost wide" id="planAsk">${o.wish ? 'Обсудить пожелания с ИИ-тренером' : 'Спросить ИИ-тренера про этот план'}</button>
        <p class="muted small">Разминка 5–10 минут перед каждой тренировкой. Вес подбирай так, чтобы последние 1–2 повторения давались тяжело, но с правильной техникой. Боль в суставах — повод остановиться.</p>`;
@@ -534,9 +573,123 @@
   });
   $('#planGym').addEventListener('change', () => { planTouched = true; });
   let lastPlan = null;
+
+  // ================= ВЫБОР ЗАЛА (план и быстрый старт) =================
+  // el — контейнер, onPick(id) — что сделать с выбранным залом
+  function gymPicker(el, sel, onPick) {
+    let q = '';
+    el.innerHTML = `<label>Город<select class="gp-city">${Object.keys(CITY_C).map(c => `<option ${c === CITY ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <input class="gp-q" type="search" placeholder="Поиск зала или адреса…" autocomplete="off">
+      <div class="gp-list"></div>
+      <button type="button" class="ghost wide gp-none ${sel === 'typical' ? 'on' : ''}" data-gp="typical">Моего зала нет в списке</button>`;
+    const draw = () => {
+      const all = GYMS.filter(g => !q || (g.name + ' ' + g.address).toLowerCase().includes(q));
+      const list = all.slice(0, 40);
+      $('.gp-list', el).innerHTML = list.map(g => `<button type="button" class="gp ${sel === g.id ? 'on' : ''}" data-gp="${esc(g.id)}"><b>${esc(g.name)}</b><span>${esc(g.address)}</span>${g.old ? '<em class="gp-old">не проверен</em>' : ''}</button>`).join('')
+        + (all.length > list.length ? '<p class="muted small">Впиши название или улицу — покажу остальные.</p>' : '') || '<div class="empty">Ничего не найдено</div>';
+    };
+    $('.gp-city', el).onchange = e => { q = ''; $('.gp-q', el).value = ''; $('#citySel').value = e.target.value; setCity(e.target.value); draw(); };
+    $('.gp-q', el).oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
+    el.onclick = e => {
+      const b = e.target.closest('[data-gp]'); if (!b) return;
+      sel = b.dataset.gp; $$('[data-gp]', el).forEach(x => x.classList.toggle('on', x.dataset.gp === sel)); onPick(sel);
+    };
+    draw();
+  }
+  function openGymPick() {
+    $('#sheetContent').innerHTML = '<h2>Выбери зал</h2><div id="gpBox"></div>';
+    $('#sheet').dataset.mode = 'pick'; $('#sheet').hidden = false;
+    gymPicker($('#gpBox'), profile?.gym, id => { closeSheet(); setMyGym(id); renderPlan(); toast('Сохранил: ' + gymById(id).name); });
+  }
+
+  // ================= БЫСТРЫЙ СТАРТ =================
+  let Q = null;
+  const Q_GOALS = [['mass', 'Набрать массу', 'Больше мышц и веса'], ['cut', 'Похудеть', 'Убрать лишнее, сохранить мышцы'], ['keep', 'Быть в форме', 'Тонус и здоровье']];
+  function quickNeeded() { return !profile?.weight && !store.get('quickSkip', false); }
+  // Первый вход: показываем сами. После входа через Google сначала ждём облако, чтобы не затереть сохранённые данные.
+  function maybeQuick() {
+    if (Q || !$('#auth').hidden || !quickNeeded() || Log.active()) return;
+    const u = Auth.user();
+    if (!u && !Auth.isGuest()) return;
+    if (u?.via === 'google' && Sync.enabled && Sync.status() !== 'ok') return;
+    openQuick();
+  }
+  function openQuick() {
+    Q = { step: 1, goal: profile?.goal || '', sex: profile?.sex || '', age: profile?.age || '', height: profile?.height || '', weight: profile?.weight || '', gym: profile?.gym || '', days: store.get('planOpts', null)?.days || 3 };
+    $('#quick').hidden = false; renderQuick();
+  }
+  function closeQuick() { Q = null; $('#quick').hidden = true; }
+  function renderQuick() {
+    const body = $('#quickBody'), n = Q.step;
+    $('#toast').hidden = true;
+    $('#quickBar').style.width = Math.min(n, 4) * 25 + '%';
+    $('#quickStep').textContent = n <= 4 ? `Шаг ${n} из 4` : 'Готово';
+    $('#quickBack').style.visibility = n > 1 && n <= 4 ? '' : 'hidden';
+    $('#quickSkip').style.visibility = n <= 4 ? '' : 'hidden';
+    $('#quickNext').textContent = n > 4 ? 'Начать тренировку' : 'Дальше';
+    $('#quickHome').hidden = n <= 4;
+    body.onclick = null; body.scrollTop = 0;
+    if (n === 1) {
+      body.innerHTML = `<h1>Какая у тебя цель?</h1><div class="qz-opts">${Q_GOALS.map(([k, t, d]) => `<button type="button" class="qz-opt ${Q.goal === k ? 'on' : ''}" data-goal="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`;
+      body.onclick = e => { const b = e.target.closest('[data-goal]'); if (!b) return; Q.goal = b.dataset.goal; Q.step = 2; renderQuick(); };
+    } else if (n === 2) {
+      body.innerHTML = `<h1>Расскажи о себе</h1><p class="muted">Нужно, чтобы посчитать твою норму калорий и белка.</p>
+        <div class="seg qz-sex" role="group" aria-label="Пол"><button type="button" data-sex="m" class="${Q.sex === 'm' ? 'on' : ''}">Мужчина</button><button type="button" data-sex="f" class="${Q.sex === 'f' ? 'on' : ''}">Женщина</button></div>
+        <label>Возраст<input data-q="age" type="number" inputmode="numeric" min="12" max="90" value="${esc(Q.age)}"></label>
+        <div class="grid2"><label>Рост, см<input data-q="height" type="number" inputmode="numeric" min="120" max="230" value="${esc(Q.height)}"></label>
+        <label>Вес, кг<input data-q="weight" type="number" inputmode="decimal" min="30" max="250" step="0.1" value="${esc(Q.weight)}"></label></div>`;
+      body.onclick = e => { const b = e.target.closest('[data-sex]'); if (!b) return; Q.sex = b.dataset.sex; $$('[data-sex]', body).forEach(x => x.classList.toggle('on', x === b)); };
+      $$('[data-q]', body).forEach(i => (i.oninput = () => { Q[i.dataset.q] = i.value; }));
+    } else if (n === 3) {
+      body.innerHTML = `<h1>Где занимаешься?</h1><p class="muted">Подберу упражнения под твой зал.</p><div id="qzGym"></div>`;
+      gymPicker($('#qzGym'), Q.gym, id => { Q.gym = id; });
+    } else if (n === 4) {
+      body.innerHTML = `<h1>Сколько дней в неделю?</h1><p class="muted">Новичку хватает трёх. Потом можно поменять.</p>
+        <div class="qz-days">${[2, 3, 4, 5, 6].map(d => `<button type="button" class="${Q.days === d ? 'on' : ''}" data-d="${d}">${d}</button>`).join('')}</div>`;
+      body.onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; Q.days = +b.dataset.d; $$('[data-d]', body).forEach(x => x.classList.toggle('on', x === b)); };
+    } else {
+      const t = Nutrition.targets(profile), g = gymById(profile.gym), po = store.get('planOpts', null), d = buildFor(g, po)[0];
+      body.innerHTML = `<h1>План готов</h1>
+        <div class="card"><div class="muted small">Твоя норма в день</div><div class="big">${fmt(t.kcal)} ккал</div>
+          <div class="stats" style="margin-top:10px"><div><b class="mP">${t.protein}</b><span>белки, г</span></div><div><b class="mF">${t.fat}</b><span>жиры, г</span></div><div><b class="mC">${t.carbs}</b><span>углев., г</span></div></div></div>
+        <div class="card"><div class="muted small">Первая тренировка</div><h3>${esc(d.title)}</h3><p class="muted small">${esc(g.name)}</p>${d.items.map(x => `<div class="ex"><b>${esc(x.name)}</b><span class="sr">${x.sets}×${x.reps}</span></div>`).join('')}</div>`;
+      Q.start = () => Log.start(d, { rest: Workout.GOALS[po.goal].rest });
+    }
+  }
+  $('#quickNext').addEventListener('click', () => {
+    const bad = (v, a, b) => !(+v >= a && +v <= b);
+    if (Q.step > 4) { const go = Q.start; closeQuick(); showTab('home'); go(); renderHome(); return; }
+    if (Q.step === 1 && !Q.goal) return toast('Выбери цель');
+    if (Q.step === 2) {
+      if (!Q.sex) return toast('Выбери: мужчина или женщина');
+      if (bad(Q.age, 12, 90)) return toast('Впиши возраст от 12 до 90');
+      if (bad(Q.height, 120, 230)) return toast('Впиши рост от 120 до 230 см');
+      if (bad(Q.weight, 30, 250)) return toast('Впиши вес от 30 до 250 кг');
+    }
+    if (Q.step === 3 && !Q.gym) return toast('Выбери зал или нажми «Моего зала нет в списке»');
+    if (Q.step === 4) saveQuick();
+    Q.step++; renderQuick();
+  });
+  $('#quickHome').addEventListener('click', () => { closeQuick(); showTab('home'); });
+  $('#quickBack').addEventListener('click', () => { Q.step--; renderQuick(); });
+  $('#quickSkip').addEventListener('click', () => { store.set('quickSkip', true); closeQuick(); });
+  function saveQuick() {
+    const old = store.get('planOpts', null) || {};
+    profile = { activity: 'light', ...(profile || {}), sex: Q.sex, age: +Q.age, height: +Q.height, weight: +Q.weight, goal: Q.goal, gym: Q.gym };
+    const goal = { mass: 'mass', cut: 'cut', keep: 'tone' }[Q.goal];
+    store.set('planOpts', { level: 'beginner', program: 'auto', dur: 60, wish: '', ...old, goal, days: Q.days });
+    applyPlanOpts(); setMyGym(Q.gym); renderProfileOut(); budgetNote();
+  }
+  function setMyGym(id) {
+    profile = { ...(profile || {}), gym: id }; store.set('profile', profile);
+    planTouched = false; fillGymSelects(); fillProfileForm(); renderGymList(); if (map) addMarkers();
+  }
   $('#planOut').addEventListener('click', e => {
+    if (e.target.closest('[data-pick]')) { openGymPick(); return; }
+    if (e.target.closest('[data-typical]')) { setMyGym('typical'); renderPlan(); return; }
+    if (e.target.closest('[data-resume]')) { Log.open(); return; }
     const b = e.target.closest('[data-start]'); if (!b || !lastPlan) return;
-    Log.start(lastPlan.plan[+b.dataset.start], { rest: lastPlan.rest });
+    Log.start(lastPlan.plan[+b.dataset.start], { rest: lastPlan.rest }); renderPlan();
   });
 
   // ================= ИИ-ТРЕНЕР =================
@@ -549,7 +702,7 @@
       profile, targets: Nutrition.targets(profile), gym: g && { ...g, eq: [...gymEq(g)], eqKnown: g.eqKnown || hasUserEq(g) },
       gyms: GYMS.map(x => ({ name: x.name, eq: [...gymEq(x)] })), level: po.level, days: po.days,
       goal: po.goal || ({ mass: 'mass', cut: 'cut', keep: 'tone' }[profile?.goal]), user: u?.name,
-      buildPlan: o => buildFor(gymById(g?.id) || GYMS[0], o),
+      buildPlan: o => buildFor(gymById(g?.id) || TYPICAL_GYM, o),
     };
   }
   function renderBlock(b, i) {
@@ -987,7 +1140,7 @@
       catch { toast('Это не файл копии Fitora'); e.target.value = ''; }
     });
   }
-  Sync.onStatus(() => { if ($('#tab-me').classList.contains('active')) renderDataCard(Auth.user()); });
+  Sync.onStatus(() => { if ($('#tab-me').classList.contains('active')) renderDataCard(Auth.user()); maybeQuick(); });
 
   // --- экран входа ---
   async function showAuth() {
@@ -996,8 +1149,8 @@
     $('#gFallback').hidden = ok;
   }
   $('#gFallback').addEventListener('click', () => toast('Вход через Google включится, когда будет добавлен ключ Google (Client ID). Пока можно без входа.'));
-  $('#guestBtn').addEventListener('click', () => { Auth.guest(); $('#auth').hidden = true; renderAccount(); });
-  Auth.onChange(u => { if (u) { $('#auth').hidden = true; toast('Привет, ' + u.name.split(' ')[0] + '!'); } renderAccount(); });
+  $('#guestBtn').addEventListener('click', () => { Auth.guest(); $('#auth').hidden = true; renderAccount(); maybeQuick(); });
+  Auth.onChange(u => { if (u) { $('#auth').hidden = true; toast('Привет, ' + u.name.split(' ')[0] + '!'); maybeQuick(); } renderAccount(); });
 
   // --- PWA ---
   let deferred = null;
@@ -1010,8 +1163,11 @@
   }
 
   // --- старт ---
-  const po = store.get('planOpts', null);
-  if (po) { $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; if (po.dur) $('#planDur').value = po.dur; if (po.wish) $('#planWish').value = po.wish; }
+  function applyPlanOpts() {
+    const po = store.get('planOpts', null); if (!po) return;
+    $('#planGoal').value = po.goal; $('#planDays').value = po.days; $('#planLevel').value = po.level; if (po.program) $('#planProgram').value = po.program; if (po.dur) $('#planDur').value = po.dur; if (po.wish) $('#planWish').value = po.wish;
+  }
+  applyPlanOpts();
   Places.init({ store, esc, toast, getProfile: () => profile,
     setMyGym: id => { profile = { ...(profile || {}), gym: id }; store.set('profile', profile); fillGymSelects(); fillProfileForm(); renderProfileOut(); },
     onGymsChange: () => { fillGymSelects(); fillProfileForm(); if ($('#tab-home').classList.contains('active')) renderHome(); if ($('#tab-train').classList.contains('active')) renderPlan(); },
@@ -1021,7 +1177,7 @@
     cityPins: (pts, c) => { if ($('#tab-map').classList.contains('active')) initMap(); cityPins(pts, c); }, flyToCityPin });
   Log.init({ store, esc, fmt, today, toast, getProfile: () => profile,
     saveWeight: kg => { if (profile) { profile.weight = kg; store.set('profile', profile); fillProfileForm(); renderProfileOut(); } },
-    onChange: () => { if ($('#tab-home').classList.contains('active')) renderHome(); } });
+    onChange: () => { if ($('#tab-home').classList.contains('active')) renderHome(); if ($('#tab-train').classList.contains('active')) renderPlan(); } });
   fillGymSelects(); fillProfileForm(); renderProfileOut(); renderAccount();
   renderFilters(); renderFoodCats(); renderFoods(); renderMenuForm();
   I18n.init();
@@ -1029,5 +1185,5 @@
   let startTab = 'home'; try { startTab = sessionStorage.getItem('shymyr_tab') || 'home'; } catch {}
   showTab(startTab);
   renderGymList();
-  if (!Auth.user() && !Auth.isGuest()) showAuth();
+  if (!Auth.user() && !Auth.isGuest()) showAuth(); else maybeQuick();
 })();
